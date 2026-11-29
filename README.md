@@ -226,28 +226,47 @@ Volume de conexões e pedidos de contato · projetos/perfis/demandas ativos · t
 
 ---
 
-## ▶️ Como executar *(planejado)*
+## ▶️ Como executar
 
-> O código ainda não existe no repositório — abaixo está o comando previsto para o ambiente de desenvolvimento.
+### Pré-requisitos
+- Java 17+, Maven 3.9+
+- Docker (SQL Server 2022)
 
 ```bash
-# 1. subir banco + backend + frontend
+# 1. subir o SQL Server
 docker compose up -d
 
 # 2. backend (Spring Boot) — http://localhost:8080
+#    (o Flyway cria as tabelas, seeds e automações automaticamente)
 cd backend && mvn spring-boot:run
 
 # 3. documentação Swagger
 open http://localhost:8080/swagger-ui.html
 
-# 4. frontend (React) — http://localhost:5173
-cd frontend && npm install && npm run dev
-
-# 5. testes
+# 4. testes (37 testes: estruturas de dados + regras de negócio)
 cd backend && mvn test
 ```
 
-**Variáveis de ambiente esperadas:** `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD`, `JWT_SECRET`, `LLM_API_KEY`.
+**Variáveis de ambiente (opcionais — ver `.env.example`):** `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`.
+
+**Login de exemplo (senha `senha123`):** `ana@ufpe.br` (PESQUISADOR), `bruno@empresa.br` (EMPRESA), `carla@recife.gov` (GOVERNO), `fabio@cais.org` (ADMIN).
+
+### Principais endpoints
+
+| Método | Rota | Estória |
+|--------|------|---------|
+| POST | `/api/auth/register` · `/api/auth/login` | transversal (JWT) |
+| POST/GET | `/api/perfis` · `/api/perfis/{id}` | 1 — perfil + visibilidade |
+| POST/GET/PUT | `/api/projetos` | 2 — projeto + IA |
+| POST/GET | `/api/publicacoes` · `/api/feed/{secao}` | 3 — feed segmentado |
+| GET | `/api/busca?termo=&ods=&area=&instituicao=` | 4 — busca e filtros |
+| POST/GET | `/api/demandas` | 5 — demandas |
+| POST/GET | `/api/demandas/{id}/matches` | 6 — matching |
+| POST | `/api/contatos` · `/api/contatos/{id}/nda` | 7 — contato/NDA |
+| POST/GET | `/api/contratacoes` | 8 — contratação |
+| GET/POST | `/api/admin/kpis` | 9 — KPIs (ADMIN/INSTITUICAO) |
+| GET/POST | `/api/moderacao/fila` · `/moderacao/{id}/decisao` | 10 — moderação |
+| POST/GET | `/api/planos` · `/api/impulsionamentos` | 11 — monetização |
 
 ---
 
