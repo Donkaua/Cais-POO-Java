@@ -1,0 +1,14 @@
+# IDEs
+.idea/
+.vscode/
+*.iml
+
+# Maven
+backend/target/
+*.class
+
+# Ambiente
+.env
+
+# SO
+.DS_Store
