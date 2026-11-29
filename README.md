@@ -291,7 +291,7 @@ cd backend && mvn test
 
 ## 📖 Contexto acadêmico
 
-**Projeto Integrador · Arquitetura de Software**
-CST em Análise e Desenvolvimento de Sistemas — Profª Priscilla Mendes dos Santos.
+**Projeto Integrador 2026.2**
+CST em Análise e Desenvolvimento de Sistemas
 
 *Cliente institucional em estudo: Porto Digital e Prefeitura do Recife (origem do projeto e âncora do Dashboard de Impacto).*
