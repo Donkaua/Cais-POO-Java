@@ -1,6 +1,7 @@
 package br.edu.recife.cais.service;
 
 import br.edu.recife.cais.model.Contato;
+import br.edu.recife.cais.model.Match;
 import br.edu.recife.cais.model.Nda;
 import br.edu.recife.cais.model.Projeto;
 import br.edu.recife.cais.model.enums.StatusNda;
@@ -127,5 +128,89 @@ public class ContatoService {
         return todos.stream()
                 .filter(c -> c.getIdOrigem().equals(idUsuario) || c.getIdDestino().equals(idUsuario))
                 .toList();
+    }
+
+    // ---------- Consultas para regras de negócio no controller ----------
+
+    public boolean destinoExiste(Long idDestino) {
+        return usuarioRepository.existsById(idDestino);
+    }
+
+    public boolean partesDoMatch(Long idMatch, Long idA, Long idB) {
+        var match = matchingService.buscar(idMatch);
+        Long a = matchingService.donoDemanda(match), b = matchingService.donoCandidato(match);
+        return (a.equals(idA) && b.equals(idB)) || (b.equals(idA) && a.equals(idB));
+    }
+
+    public Match match(Long idMatch) {
+        return matchingService.buscar(idMatch);
+    }
+
+    public boolean ehParteDoContato(Long idContato, Long idUsuario) {
+        Contato c = contatoRepository.findById(idContato)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Contato nao encontrado: " + idContato));
+        return c.getIdOrigem().equals(idUsuario) || c.getIdDestino().equals(idUsuario);
+    }
+
+    /** Persistência pura — regras de fluxo ficam no controller. */
+    @Transactional
+    public Contato salvarContato(Contato contato, boolean exigeNda) {
+        if (exigeNda) {
+            contato.setStatusNda(StatusNda.PENDENTE);
+            contato.setStatusContato(br.edu.recife.cais.model.enums.StatusContato.BLOQUEADO);
+            Contato salvo = contatoRepository.save(contato);
+            ndaRepository.save(new Nda(salvo.getId()));
+            return salvo;
+        }
+        return contatoRepository.save(contato);
+    }
+
+    /** Persistência pura da assinatura de NDA. */
+    @Transactional
+    public Nda assinarNda(Contato contato, Long idAssinante) {
+        Nda nda = ndaRepository.bloquearPorContato(contato.getId())
+                .orElseThrow(() -> new RecursoNaoEncontradoException(
+                        "NDA nao encontrado para este contato."));
+        nda.assinar(contato.getIdOrigem().equals(idAssinante));
+        if (nda.getStatus() == StatusNda.ASSINADO) {
+            contato.setStatusNda(StatusNda.ASSINADO);
+            contato.setStatusContato(br.edu.recife.cais.model.enums.StatusContato.EM_ANDAMENTO);
+            contatoRepository.save(contato);
+        }
+        return ndaRepository.save(nda);
+    }
+
+    public Contato buscarSemRegra(Long id) {
+        return contatoRepository.findById(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Contato nao encontrado: " + id));
+    }
+
+    /** Regra de negócio: visitante é autor ou tem NDA bilateral assinado no projeto. */
+    public boolean autorizadoDetalhes(Long idProjeto, Long visitante) {
+        Projeto projeto = projetoService.consultar(idProjeto);
+        Long dono = projetoService.dono(projeto);
+        if (visitante.equals(dono)) return true;
+        return contatoRepository.findAll().stream()
+                .filter(c -> c.getIdMatch() != null && c.getStatusNda() == StatusNda.ASSINADO
+                    && ((c.getIdOrigem().equals(visitante) && c.getIdDestino().equals(dono))
+                        || (c.getIdDestino().equals(visitante) && c.getIdOrigem().equals(dono))))
+                .anyMatch(c -> idProjeto.equals(matchingService.buscar(c.getIdMatch()).getIdProjeto())
+                        && ndaRepository.findByIdContato(c.getId()).map(n -> n.getStatus() == StatusNda.ASSINADO).orElse(false));
+    }
+
+    public br.edu.recife.cais.model.dto.ProjetoResposta detalhesAutorizados(Long idProjeto) {
+        Projeto projeto = projetoService.consultar(idProjeto);
+        return br.edu.recife.cais.model.dto.ProjetoResposta.de(projeto, true);
+    }
+
+    public boolean ndaAssinadoNoContato(Long idContato) {
+        return ndaRepository.findByIdContato(idContato)
+                .map(n -> n.getStatus() == StatusNda.ASSINADO)
+                .orElse(false);
+    }
+
+    public Nda ndaDoContato(Long idContato) {
+        return ndaRepository.findByIdContato(idContato)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("NDA nao encontrado."));
     }
 }

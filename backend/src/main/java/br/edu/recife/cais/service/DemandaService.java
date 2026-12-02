@@ -93,4 +93,31 @@ public class DemandaService {
     public List<Demanda> porUsuario(Long idUsuario) {
         return demandaRepository.findByIdUsuario(idUsuario);
     }
+
+    // ---------- Consultas/regras para o controller ----------
+
+    public boolean souDono(Demanda demanda) {
+        return demanda.getIdUsuario().equals(authContext.idAtual());
+    }
+
+    public boolean tituloValido(String titulo) {
+        return titulo != null && !titulo.isBlank();
+    }
+
+    public boolean descricaoValida(String descricao) {
+        return descricao != null && !descricao.isBlank();
+    }
+
+    /** Persistência pura — regras de fluxo ficam no controller. */
+    @Transactional
+    public Demanda salvar(Demanda demanda) {
+        return demandaRepository.save(demanda);
+    }
+
+    /** Aplica tags de ODS sugeridas pela IA simulada. */
+    public void aplicarTagsIa(Demanda demanda, String descricao, String area) {
+        for (String ods : ia.sugerirTagsOds(descricao, area)) {
+            demanda.adicionarOds(ods);
+        }
+    }
 }

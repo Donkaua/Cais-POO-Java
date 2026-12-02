@@ -56,4 +56,24 @@ public class AuthService {
 
     public record RegistroResult(Long idUsuario, String token, TipoConta tipoConta) {
     }
+
+    // ---------- Consultas para regras de negócio no controller ----------
+
+    public boolean emailJaCadastrado(String email) {
+        return usuarioRepository.existsByEmail(email.trim().toLowerCase(java.util.Locale.ROOT));
+    }
+
+    public boolean senhaExcedeBcrypt(String senha) {
+        return senha.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72;
+    }
+
+    /** Persistência pura — regras de fluxo ficam no controller. */
+    @Transactional
+    public RegistroResult criarUsuario(String nome, String email, String senha, TipoConta tipoConta) {
+        email = email.trim().toLowerCase(java.util.Locale.ROOT);
+        Usuario usuario = new Usuario(nome, email, passwordEncoder.encode(senha), tipoConta);
+        usuarioRepository.save(usuario);
+        String token = jwtService.gerarToken(usuario.getId(), usuario.getEmail(), usuario.getTipoConta());
+        return new RegistroResult(usuario.getId(), token, usuario.getTipoConta());
+    }
 }

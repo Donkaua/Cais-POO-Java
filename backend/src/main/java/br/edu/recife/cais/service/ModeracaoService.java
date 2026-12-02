@@ -45,6 +45,11 @@ public class ModeracaoService {
         }
     }
 
+    /** Regra de negócio exposta para o controller. */
+    public void verificarComite() {
+        exigirComite();
+    }
+
     /** Fila de moderação: retira sinalizados na ordem FIFO. */
     public List<Publicacao> filaPendente() {
         exigirComite();

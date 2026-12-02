@@ -1,10 +1,14 @@
 package br.edu.recife.cais.controller;
 
+import br.edu.recife.cais.exception.AcessoNegadoException;
+import br.edu.recife.cais.exception.RegraNegocioException;
 import br.edu.recife.cais.model.Demanda;
 import br.edu.recife.cais.model.Publicacao;
 import br.edu.recife.cais.model.enums.StatusDemanda;
+import br.edu.recife.cais.model.enums.TipoConta;
 import br.edu.recife.cais.model.enums.TipoConteudo;
 import br.edu.recife.cais.model.enums.TipoDemanda;
+import br.edu.recife.cais.security.AuthContext;
 import br.edu.recife.cais.service.BuscaService;
 import br.edu.recife.cais.service.DemandaService;
 import br.edu.recife.cais.service.PublicacaoService;
@@ -17,6 +21,10 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Set;
 
+/**
+ * Feed segmentado, busca e demandas (Estórias 3–5).
+ * Regras de papel, moderação e status são aplicadas NESTE controller.
+ */
 @RestController
 @RequestMapping("/api")
 public class FeedBuscaController {
@@ -24,12 +32,15 @@ public class FeedBuscaController {
     private final PublicacaoService publicacaoService;
     private final DemandaService demandaService;
     private final BuscaService buscaService;
+    private final AuthContext authContext;
 
     public FeedBuscaController(PublicacaoService publicacaoService,
-                               DemandaService demandaService, BuscaService buscaService) {
+                               DemandaService demandaService, BuscaService buscaService,
+                               AuthContext authContext) {
         this.publicacaoService = publicacaoService;
         this.demandaService = demandaService;
         this.buscaService = buscaService;
+        this.authContext = authContext;
     }
 
     public record PublicarRequest(
@@ -51,8 +62,24 @@ public class FeedBuscaController {
     @PostMapping("/publicacoes")
     public ResponseEntity<Publicacao> publicar(
             @RequestBody @jakarta.validation.Valid PublicarRequest req) {
-        Publicacao p = publicacaoService.publicar(req.tipoConteudo(), req.titulo(), req.conteudo());
-        return ResponseEntity.status(HttpStatus.CREATED).body(p);
+        var usuario = authContext.atual();
+
+        // REGRA: papel da conta deve ser compatível com a seção do feed
+        if (!publicacaoService.podePublicar(req.tipoConteudo(), usuario.tipoConta())) {
+            Publicacao tmp = new Publicacao(usuario.id(), req.tipoConteudo(),
+                    req.titulo(), req.conteudo());
+            throw new AcessoNegadoException(
+                    "Conta " + usuario.tipoConta() + " nao pode publicar na secao "
+                    + tmp.getSecaoFeed() + ".");
+        }
+
+        // REGRA: moderação automática por IA simulada (spam → SINALIZADO)
+        Publicacao publicacao = new Publicacao(usuario.id(), req.tipoConteudo(),
+                req.titulo(), req.conteudo());
+        publicacaoService.aplicarModeracaoIa(publicacao, req.titulo(), req.conteudo());
+
+        Publicacao salva = publicacaoService.salvar(publicacao);
+        return ResponseEntity.status(HttpStatus.CREATED).body(salva);
     }
 
     @GetMapping("/feed")
@@ -75,7 +102,13 @@ public class FeedBuscaController {
 
     @DeleteMapping("/publicacoes/{id}")
     public ResponseEntity<Void> removerPublicacao(@PathVariable Long id) {
-        publicacaoService.remover(id);
+        Publicacao publicacao = publicacaoService.buscar(id);
+        // REGRA: apenas o autor ou administrador remove a publicação
+        if (!publicacaoService.souAutorOuAdmin(publicacao)) {
+            throw new AcessoNegadoException(
+                    "Apenas o autor ou administrador pode remover a publicacao.");
+        }
+        publicacaoService.excluir(publicacao);
         return ResponseEntity.noContent().build();
     }
 
@@ -88,6 +121,15 @@ public class FeedBuscaController {
             @RequestParam(required = false) String area,
             @RequestParam(required = false) String instituicao,
             @RequestParam(required = false) String tipo) {
+        // REGRA: busca exige ao menos um critério
+        if ((termo == null || termo.isBlank())
+                && (ods == null || ods.isBlank())
+                && (area == null || area.isBlank())
+                && (instituicao == null || instituicao.isBlank())
+                && (tipo == null || tipo.isBlank())) {
+            throw new RegraNegocioException(
+                    "Informe ao menos um criterio de busca (termo, ODS, area, instituicao ou tipo).");
+        }
         return buscaService.buscar(termo, ods, area, instituicao, tipo);
     }
 
@@ -96,9 +138,31 @@ public class FeedBuscaController {
     @PostMapping("/demandas")
     public ResponseEntity<Demanda> criarDemanda(
             @RequestBody @jakarta.validation.Valid CriarDemandaRequest req) {
-        Demanda d = demandaService.criar(req.tipoDemanda(), req.titulo(), req.descricao(),
-                req.areaConhecimento(), req.tagsOds());
-        return ResponseEntity.status(HttpStatus.CREATED).body(d);
+        var usuario = authContext.atual();
+
+        // REGRA: apenas EMPRESA ou GOVERNO cadastram demandas
+        if (usuario.tipoConta() != TipoConta.EMPRESA && usuario.tipoConta() != TipoConta.GOVERNO) {
+            throw new AcessoNegadoException(
+                    "Apenas contas EMPRESA ou GOVERNO podem cadastrar demandas.");
+        }
+        // REGRA: título e descrição são obrigatórios
+        if (!demandaService.tituloValido(req.titulo())) {
+            throw new RegraNegocioException("Titulo da demanda e obrigatorio.");
+        }
+        if (!demandaService.descricaoValida(req.descricao())) {
+            throw new RegraNegocioException("Descricao da demanda e obrigatoria.");
+        }
+
+        Demanda demanda = new Demanda(usuario.id(), req.tipoDemanda(), req.titulo(),
+                req.descricao(), req.areaConhecimento());
+        // REGRA: tags ODS sugeridas pela IA simulada + tags do usuário
+        demandaService.aplicarTagsIa(demanda, req.descricao(), req.areaConhecimento());
+        if (req.tagsOds() != null) {
+            req.tagsOds().forEach(demanda::adicionarOds);
+        }
+
+        Demanda salva = demandaService.salvar(demanda);
+        return ResponseEntity.status(HttpStatus.CREATED).body(salva);
     }
 
     @GetMapping("/demandas")
@@ -113,6 +177,12 @@ public class FeedBuscaController {
 
     @PatchMapping("/demandas/{id}/status")
     public Demanda statusDemanda(@PathVariable Long id, @RequestParam StatusDemanda status) {
-        return demandaService.alterarStatus(id, status);
+        Demanda demanda = demandaService.buscar(id);
+        // REGRA: apenas o dono da demanda altera o status
+        if (!demandaService.souDono(demanda)) {
+            throw new AcessoNegadoException("Apenas o dono da demanda pode altera-la.");
+        }
+        demanda.setStatus(status);
+        return demandaService.salvar(demanda);
     }
 }

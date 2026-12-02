@@ -131,4 +131,29 @@ public class MatchingService {
             throw new br.edu.recife.cais.exception.AcessoNegadoException("Match restrito as partes.");
         return m;
     }
+
+    // ---------- Consultas/regras para o controller ----------
+
+    public boolean demandaAtiva(Long idDemanda) {
+        return demandaService.buscar(idDemanda).getStatus()
+                == br.edu.recife.cais.model.enums.StatusDemanda.ATIVA;
+    }
+
+    public br.edu.recife.cais.model.Demanda demanda(Long idDemanda) {
+        return demandaService.buscar(idDemanda);
+    }
+
+    public boolean souDonoDemanda(Match match) {
+        return donoDemanda(match).equals(authContext.idAtual());
+    }
+
+    public boolean souDonoCandidato(Match match) {
+        return donoCandidato(match).equals(authContext.idAtual());
+    }
+
+    /** Persistência pura de matches. */
+    @org.springframework.transaction.annotation.Transactional
+    public Match salvar(Match match) {
+        return matchRepository.save(match);
+    }
 }

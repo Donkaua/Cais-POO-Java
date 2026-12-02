@@ -95,4 +95,33 @@ public class PublicacaoService {
         publicacaoRepository.delete(publicacao);
         return publicacao;
     }
+
+    // ---------- Consultas/regras para o controller ----------
+
+    public boolean podePublicar(TipoConteudo tipoConteudo, TipoConta tipoConta) {
+        return new Publicacao(0L, tipoConteudo, "t", "c").podeCriar(tipoConta);
+    }
+
+    public boolean souAutorOuAdmin(Publicacao publicacao) {
+        return publicacao.getIdUsuario().equals(authContext.idAtual())
+                || authContext.tipoContaAtual() == TipoConta.ADMIN;
+    }
+
+    /** Persistência pura — regras de fluxo ficam no controller. */
+    @Transactional
+    public Publicacao salvar(Publicacao publicacao) {
+        return publicacaoRepository.save(publicacao);
+    }
+
+    @Transactional
+    public void excluir(Publicacao publicacao) {
+        publicacaoRepository.delete(publicacao);
+    }
+
+    /** Aplica resultado da IA simulada na publicação (moderação automática). */
+    public void aplicarModeracaoIa(Publicacao publicacao, String titulo, String conteudo) {
+        ServicoIA.ResultadoModeracaoIA resultado = ia.moderar(titulo, conteudo);
+        publicacao.setStatusModeracao(resultado.sinalizar()
+                ? StatusModeracao.SINALIZADO : StatusModeracao.APROVADO);
+    }
 }

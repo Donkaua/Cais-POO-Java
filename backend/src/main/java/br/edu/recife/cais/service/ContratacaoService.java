@@ -103,4 +103,37 @@ public class ContratacaoService {
         matchingService.buscar(idMatch);
         return contratacaoRepository.findByIdMatch(idMatch);
     }
+
+    /** Consulta para regra de negócio no controller: há contratação em andamento no match? */
+    public boolean jaAberta(Long idMatch) {
+        return contratacaoRepository.findByIdMatch(idMatch).stream()
+                .anyMatch(c -> c.getStatus() != StatusContratacao.ENCERRADA);
+    }
+
+    /** Consulta para regra de negócio no controller: match de projeto exige NDA assinado. */
+    public boolean ndaAssinadoParaMatch(Long idMatch) {
+        return contatoRepository.findAll().stream().anyMatch(c ->
+                idMatch.equals(c.getIdMatch())
+                        && c.getStatusNda() == br.edu.recife.cais.model.enums.StatusNda.ASSINADO);
+    }
+
+    /** Persistência pura — regras de fluxo ficam no controller. */
+    @Transactional
+    public Contratacao salvar(Contratacao contratacao) {
+        return contratacaoRepository.save(contratacao);
+    }
+
+    /** Persistência pura da transição de candidatura. */
+    @Transactional
+    public Contratacao gravarCandidatura(Contratacao contratacao) {
+        contratacao.setStatus(StatusContratacao.EM_NEGOCIACAO);
+        return contratacaoRepository.save(contratacao);
+    }
+
+    /** Persistência pura do desfecho. */
+    @Transactional
+    public Contratacao gravarDesfecho(Contratacao contratacao, String desfecho) {
+        contratacao.registrarDesfecho(desfecho);
+        return contratacaoRepository.save(contratacao);
+    }
 }

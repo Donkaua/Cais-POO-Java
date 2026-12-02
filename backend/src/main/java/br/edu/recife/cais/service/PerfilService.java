@@ -125,6 +125,33 @@ public class PerfilService {
         }
     }
 
+    /** Regra de negócio exposta para o controller. */
+    public void exigirDono(PerfilPesquisador perfil, Long idUsuarioAtual) {
+        verificarDono(perfil, idUsuarioAtual);
+    }
+
+    public boolean souDono(PerfilPesquisador perfil, Long idUsuarioAtual) {
+        return perfil.getIdUsuario().equals(idUsuarioAtual);
+    }
+
+    public boolean usuarioJaTemPerfil(Long idUsuario) {
+        return perfilRepository.findByIdUsuario(idUsuario).isPresent();
+    }
+
+    public boolean ehPesquisador(Long idUsuario) {
+        return usuarioRepository.findById(idUsuario)
+                .map(u -> u.getTipoConta() == TipoConta.PESQUISADOR)
+                .orElse(false);
+    }
+
+    public boolean resumoValido(String novoResumo) {
+        return novoResumo != null && !novoResumo.isBlank() && novoResumo.length() <= 2000;
+    }
+
+    public boolean temResumoSugeridoIa(PerfilPesquisador perfil) {
+        return perfil.getResumoSugeridoIa() != null && !perfil.getResumoSugeridoIa().isBlank();
+    }
+
     public Optional<PerfilPesquisador> porUsuario(Long idUsuario) {
         return perfilRepository.findByIdUsuario(idUsuario);
     }

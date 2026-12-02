@@ -1,8 +1,10 @@
 package br.edu.recife.cais.controller;
 
-import br.edu.recife.cais.model.dto.PerfilResposta;
-
+import br.edu.recife.cais.exception.AcessoNegadoException;
+import br.edu.recife.cais.exception.ConflitoException;
+import br.edu.recife.cais.exception.RegraNegocioException;
 import br.edu.recife.cais.model.PerfilPesquisador;
+import br.edu.recife.cais.model.dto.PerfilResposta;
 import br.edu.recife.cais.model.enums.Visibilidade;
 import br.edu.recife.cais.security.AuthContext;
 import br.edu.recife.cais.service.PerfilService;
@@ -13,6 +15,10 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Set;
 
+/**
+ * Perfil do pesquisador (Estória 1).
+ * Regras de dono, papel PESQUISADOR e resumo são aplicadas NESTE controller.
+ */
 @RestController
 @RequestMapping("/api/perfis")
 public class PerfilController {
@@ -37,8 +43,20 @@ public class PerfilController {
     @PostMapping
     public ResponseEntity<PerfilPesquisador> criar(
             @RequestBody @jakarta.validation.Valid CriarPerfilRequest req) {
+        Long idUsuario = authContext.idAtual();
+
+        // REGRA: apenas contas PESQUISADOR criam perfil de pesquisador
+        if (!perfilService.ehPesquisador(idUsuario)) {
+            throw new AcessoNegadoException(
+                    "Apenas contas PESQUISADOR podem criar perfil de pesquisador.");
+        }
+        // REGRA: um usuário só pode ter um perfil
+        if (perfilService.usuarioJaTemPerfil(idUsuario)) {
+            throw new ConflitoException("Este usuario ja possui perfil de pesquisador.");
+        }
+
         PerfilPesquisador perfil = perfilService.criar(
-                authContext.idAtual(), req.instituicao(), req.areaConhecimento(), req.linkLattes(), req.tagsOds());
+                idUsuario, req.instituicao(), req.areaConhecimento(), req.linkLattes(), req.tagsOds());
         return ResponseEntity.status(HttpStatus.CREATED).body(perfil);
     }
 
@@ -56,24 +74,61 @@ public class PerfilController {
     @PutMapping("/{id}")
     public PerfilPesquisador atualizar(@PathVariable Long id,
             @RequestBody @jakarta.validation.Valid AtualizarPerfilRequest req) {
-        return perfilService.atualizarDados(id, authContext.idAtual(), req.instituicao(),
+        Long idUsuario = authContext.idAtual();
+        PerfilPesquisador perfil = perfilService.buscar(id);
+        // REGRA: apenas o dono pode alterar o perfil
+        if (!perfilService.souDono(perfil, idUsuario)) {
+            throw new AcessoNegadoException("Apenas o dono do perfil pode altera-lo.");
+        }
+        // REGRA: instituição e área são obrigatórias
+        if (req.instituicao() == null || req.instituicao().isBlank()
+                || req.areaConhecimento() == null || req.areaConhecimento().isBlank()) {
+            throw new IllegalArgumentException("Instituicao e area sao obrigatorias.");
+        }
+        return perfilService.atualizarDados(id, idUsuario, req.instituicao(),
                 req.areaConhecimento(), req.linkLattes(), req.tagsOds());
     }
 
     @PutMapping("/{id}/resumo")
     public PerfilPesquisador atualizarResumo(@PathVariable Long id, @RequestBody String novoResumo) {
-        return perfilService.atualizarResumo(id, authContext.idAtual(), novoResumo);
+        Long idUsuario = authContext.idAtual();
+        PerfilPesquisador perfil = perfilService.buscar(id);
+        // REGRA: apenas o dono pode alterar o resumo
+        if (!perfilService.souDono(perfil, idUsuario)) {
+            throw new AcessoNegadoException("Apenas o dono do perfil pode altera-lo.");
+        }
+        // REGRA: resumo não pode ser vazio e respeita 2000 caracteres
+        if (!perfilService.resumoValido(novoResumo)) {
+            throw new RegraNegocioException("O resumo nao pode ser vazio.");
+        }
+        return perfilService.atualizarResumo(id, idUsuario, novoResumo);
     }
 
     @PostMapping("/{id}/resumo/aprovar")
     public PerfilPesquisador aprovarResumoIa(@PathVariable Long id) {
-        return perfilService.aprovarResumoIa(id, authContext.idAtual());
+        Long idUsuario = authContext.idAtual();
+        PerfilPesquisador perfil = perfilService.buscar(id);
+        // REGRA: apenas o dono pode aprovar o resumo sugerido pela IA
+        if (!perfilService.souDono(perfil, idUsuario)) {
+            throw new AcessoNegadoException("Apenas o dono do perfil pode altera-lo.");
+        }
+        // REGRA: só aprova se houver resumo sugerido pela IA
+        if (!perfilService.temResumoSugeridoIa(perfil)) {
+            throw new RegraNegocioException("Nao ha resumo sugerido pela IA para aprovar.");
+        }
+        return perfilService.aprovarResumoIa(id, idUsuario);
     }
 
     @PatchMapping("/{id}/visibilidade")
     public PerfilPesquisador visibilidade(@PathVariable Long id,
                                           @RequestBody VisibilidadeRequest req) {
-        return perfilService.atualizarVisibilidade(id, authContext.idAtual(),
+        Long idUsuario = authContext.idAtual();
+        PerfilPesquisador perfil = perfilService.buscar(id);
+        // REGRA: apenas o dono altera a visibilidade campo a campo
+        if (!perfilService.souDono(perfil, idUsuario)) {
+            throw new AcessoNegadoException("Apenas o dono do perfil pode altera-lo.");
+        }
+        return perfilService.atualizarVisibilidade(id, idUsuario,
                 req.resumo(), req.contato(), req.producao());
     }
 }

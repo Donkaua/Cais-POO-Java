@@ -79,10 +79,33 @@ public class ProjetoService {
         return perfilService.buscar(projeto.getIdPerfil()).getIdUsuario();
     }
 
-    private void exigirDono(Projeto projeto) {
+    public void exigirDono(Projeto projeto) {
         if (!dono(projeto).equals(authContext.idAtual())) {
             throw new AcessoNegadoException("Apenas o autor pode alterar o projeto.");
         }
+    }
+
+    public boolean souDono(Projeto projeto) {
+        return dono(projeto).equals(authContext.idAtual());
+    }
+
+    public boolean souDonoOuAdmin(Projeto projeto) {
+        return souDono(projeto) || authContext.tipoContaAtual() == br.edu.recife.cais.model.enums.TipoConta.ADMIN;
+    }
+
+    public boolean resumoPreenchido(Projeto projeto) {
+        return projeto.getResumoAcademico() != null && !projeto.getResumoAcademico().isBlank();
+    }
+
+    /** Persistência pura — regras de fluxo ficam no controller. */
+    @Transactional
+    public Projeto salvar(Projeto projeto) {
+        return projetoRepository.save(projeto);
+    }
+
+    @Transactional
+    public void remover(Projeto projeto) {
+        projetoRepository.delete(projeto);
     }
 
     public boolean visivel(Projeto projeto, AuthContext.UsuarioAtual visitante) {

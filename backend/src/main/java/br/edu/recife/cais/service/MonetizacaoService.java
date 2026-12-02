@@ -116,4 +116,76 @@ public class MonetizacaoService {
     public List<Impulsionamento> ativos() {
         return impulsionamentoRepository.findByStatus(StatusImpulsionamento.ATIVO);
     }
+
+    // ---------- Consultas para regras de negócio no controller ----------
+
+    public boolean planoJaAtivo(Long idAssinante, TipoPlano tipoPlano) {
+        return planoRepository.findByIdAssinante(idAssinante).stream()
+                .anyMatch(p -> p.getTipoPlano() == tipoPlano && p.ativo());
+    }
+
+    public boolean temPlanoPlusAtivo(Long idUsuario) {
+        return planoRepository.findByIdAssinante(idUsuario).stream()
+                .anyMatch(p -> p.getTipoPlano() == TipoPlano.PLUS && p.ativo());
+    }
+
+    public PlanoAssinatura buscarPlano(Long idPlano) {
+        return planoRepository.findById(idPlano)
+                .orElseThrow(() -> new br.edu.recife.cais.exception.RecursoNaoEncontradoException(
+                        "Plano nao encontrado."));
+    }
+
+    public boolean souAssinante(PlanoAssinatura plano) {
+        return plano.getIdAssinante().equals(authContext.idAtual());
+    }
+
+    public br.edu.recife.cais.model.Publicacao buscarPublicacao(Long idPublicacao) {
+        return publicacaoRepository.findById(idPublicacao)
+                .orElseThrow(() -> new br.edu.recife.cais.exception.RecursoNaoEncontradoException(
+                        "Publicacao nao encontrada."));
+    }
+
+    public boolean jaImpulsionada(Long idPublicacao) {
+        return impulsionamentoRepository.findByIdPublicacao(idPublicacao).stream()
+                .anyMatch(Impulsionamento::ativo);
+    }
+
+    public Impulsionamento buscarImpulsionamento(Long id) {
+        return impulsionamentoRepository.findById(id)
+                .orElseThrow(() -> new br.edu.recife.cais.exception.RecursoNaoEncontradoException(
+                        "Impulsionamento nao encontrado."));
+    }
+
+    public br.edu.recife.cais.model.Publicacao publicacaoDoImpulsionamento(Impulsionamento imp) {
+        return publicacaoRepository.findById(imp.getIdPublicacao()).orElseThrow(() ->
+                new br.edu.recife.cais.exception.RecursoNaoEncontradoException("Publicacao nao encontrada."));
+    }
+
+    public boolean souAutorOuAdmin(br.edu.recife.cais.model.Publicacao publicacao) {
+        return publicacao.getIdUsuario().equals(authContext.idAtual())
+                || authContext.tipoContaAtual() == TipoConta.ADMIN;
+    }
+
+    /** Persistência pura — regras de fluxo ficam no controller. */
+    @Transactional
+    public PlanoAssinatura salvarPlano(PlanoAssinatura plano) {
+        return planoRepository.save(plano);
+    }
+
+    @Transactional
+    public PlanoAssinatura cancelarPlano(PlanoAssinatura plano) {
+        plano.cancelar();
+        return planoRepository.save(plano);
+    }
+
+    @Transactional
+    public Impulsionamento salvarImpulsionamento(Long idPublicacao) {
+        return impulsionamentoRepository.save(new Impulsionamento(idPublicacao));
+    }
+
+    @Transactional
+    public Impulsionamento encerrar(Impulsionamento imp) {
+        imp.encerrar();
+        return impulsionamentoRepository.save(imp);
+    }
 }
