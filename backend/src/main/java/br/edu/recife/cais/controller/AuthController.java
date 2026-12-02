@@ -1,5 +1,9 @@
 package br.edu.recife.cais.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import br.edu.recife.cais.exception.AcessoNegadoException;
 import br.edu.recife.cais.exception.ConflitoException;
 import br.edu.recife.cais.exception.RegraNegocioException;
@@ -24,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Autenticação e cadastro. Regras de registro (papel, e-mail, senha)
  * são aplicadas NESTE controller; o AuthService persiste e emite o token.
  */
+@Tag(name = "Autenticacao", description = "Registro, login e sessao do usuario (JWT)")
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
@@ -39,6 +44,7 @@ public class AuthController {
         this.usuarioRepository = usuarioRepository;
     }
 
+    @io.swagger.v3.oas.annotations.media.Schema(description = "DTO da API")
     public record RegistroRequest(
             @NotBlank @Size(max = 150) String nome,
             @NotBlank @Email @Size(max = 200) String email,
@@ -46,17 +52,29 @@ public class AuthController {
             @NotNull TipoConta tipoConta) {
     }
 
+    @io.swagger.v3.oas.annotations.media.Schema(description = "DTO da API")
     public record LoginRequest(
             @NotBlank @Email String email,
             @NotBlank String senha) {
     }
 
+    @io.swagger.v3.oas.annotations.media.Schema(description = "DTO da API")
     public record TokenResponse(String token, Long idUsuario, TipoConta tipoConta) {
     }
 
+    @io.swagger.v3.oas.annotations.media.Schema(description = "DTO da API")
     public record MeResponse(Long idUsuario, String nome, String email, TipoConta tipoConta) {
     }
 
+    @Operation(summary = "Obter usuario autenticado")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Sucesso"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @GetMapping("/me")
     public MeResponse me() {
         var atual = authContext.atual();
@@ -66,6 +84,15 @@ public class AuthController {
                 usuario.getTipoConta());
     }
 
+    @Operation(summary = "Cadastrar novo usuario")
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "Recurso criado"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @PostMapping("/register")
     public ResponseEntity<TokenResponse> registrar(@RequestBody @jakarta.validation.Valid RegistroRequest req) {
         // REGRA: cadastro público não permite conta ADMIN
@@ -86,6 +113,15 @@ public class AuthController {
                 .body(new TokenResponse(resultado.token(), resultado.idUsuario(), resultado.tipoConta()));
     }
 
+    @Operation(summary = "Autenticar e obter token JWT")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Sucesso"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @PostMapping("/login")
     public ResponseEntity<TokenResponse> login(@RequestBody @jakarta.validation.Valid LoginRequest req) {
         // REGRA: credenciais inválidas retornam 401 (BadCredentials)

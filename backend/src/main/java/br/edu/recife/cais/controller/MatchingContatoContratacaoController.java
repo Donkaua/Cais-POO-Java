@@ -1,5 +1,9 @@
 package br.edu.recife.cais.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import br.edu.recife.cais.exception.AcessoNegadoException;
 import br.edu.recife.cais.exception.ConflitoException;
 import br.edu.recife.cais.exception.RegraNegocioException;
@@ -26,6 +30,7 @@ import java.util.List;
  * As regras de negócio do fluxo são aplicadas NESTE controller;
  * os services respondem pela persistência (@Transactional).
  */
+@Tag(name = "Matching, Contato e Contratacao", description = "Geracao de matches, contato com NDA e fluxo de contratacao")
 @RestController
 @RequestMapping("/api")
 public class MatchingContatoContratacaoController {
@@ -47,6 +52,15 @@ public class MatchingContatoContratacaoController {
 
     // ---------- Matches (Estória 6) ----------
 
+    @Operation(summary = "Gerar matches para uma demanda ativa")
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "Recurso criado"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @PostMapping("/demandas/{idDemanda}/matches")
     public List<Match> gerarMatches(@PathVariable Long idDemanda) {
         // REGRA: só o dono pode gerar matches e a demanda precisa estar ATIVA
@@ -56,11 +70,29 @@ public class MatchingContatoContratacaoController {
         return matchingService.gerarMatches(idDemanda);
     }
 
+    @Operation(summary = "Listar matches da demanda")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Sucesso"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @GetMapping("/demandas/{idDemanda}/matches")
     public List<Match> listarMatches(@PathVariable Long idDemanda) {
         return matchingService.porDemanda(idDemanda);
     }
 
+    @Operation(summary = "Consultar match")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Sucesso"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @GetMapping("/matches/{id}")
     public Match buscarMatch(@PathVariable Long id) {
         return matchingService.buscar(id);
@@ -68,9 +100,19 @@ public class MatchingContatoContratacaoController {
 
     // ---------- Contato e NDA (Estória 7) ----------
 
+    @io.swagger.v3.oas.annotations.media.Schema(description = "DTO da API")
     public record ContatoRequest(Long idDestino, Long idMatch, boolean exigeNda) {
     }
 
+    @Operation(summary = "Solicitar contato (opcional NDA)")
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "Recurso criado"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @PostMapping("/contatos")
     public ResponseEntity<Contato> solicitarContato(@RequestBody ContatoRequest req) {
         Long idOrigem = authContext.idAtual();
@@ -103,16 +145,43 @@ public class MatchingContatoContratacaoController {
         return ResponseEntity.status(HttpStatus.CREATED).body(salvo);
     }
 
+    @Operation(summary = "Listar contatos do usuario")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Sucesso"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @GetMapping("/contatos")
     public List<Contato> meusContatos() {
         return contatoService.doUsuario(authContext.idAtual());
     }
 
+    @Operation(summary = "Consultar contato")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Sucesso"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @GetMapping("/contatos/{id}")
     public Contato buscarContato(@PathVariable Long id) {
         return contatoService.buscar(id);
     }
 
+    @Operation(summary = "Assinar NDA do contato")
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "Recurso criado"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @PostMapping("/contatos/{id}/nda")
     public Nda assinarNda(@PathVariable Long id) {
         Contato contato = contatoService.buscarSemRegra(id);
@@ -123,6 +192,15 @@ public class MatchingContatoContratacaoController {
         return contatoService.assinarNda(contato, authContext.idAtual());
     }
 
+    @Operation(summary = "Consultar status do NDA")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Sucesso"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @GetMapping("/contatos/{id}/nda")
     public ResponseEntity<Nda> statusNda(@PathVariable Long id) {
         Contato contato = contatoService.buscar(id);
@@ -134,9 +212,19 @@ public class MatchingContatoContratacaoController {
 
     // ---------- Contratação (Estória 8) ----------
 
+    @io.swagger.v3.oas.annotations.media.Schema(description = "DTO da API")
     public record ContratacaoRequest(Long idMatch, TipoOportunidade tipo) {
     }
 
+    @Operation(summary = "Abrir contratacao vinculada ao match")
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "Recurso criado"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @PostMapping("/contratacoes")
     public ResponseEntity<Contratacao> abrir(@RequestBody ContratacaoRequest req) {
         var usuario = authContext.atual();
@@ -167,16 +255,43 @@ public class MatchingContatoContratacaoController {
         return ResponseEntity.status(HttpStatus.CREATED).body(salva);
     }
 
+    @Operation(summary = "Consultar contratacao")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Sucesso"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @GetMapping("/contratacoes/{id}")
     public Contratacao buscarContratacao(@PathVariable Long id) {
         return contratacaoService.buscar(id);
     }
 
+    @Operation(summary = "Listar contratacoes do match")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Sucesso"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @GetMapping("/matches/{idMatch}/contratacoes")
     public List<Contratacao> porMatch(@PathVariable Long idMatch) {
         return contratacaoService.porMatch(idMatch);
     }
 
+    @Operation(summary = "Candidatar-se a contratacao")
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "Recurso criado"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @PostMapping("/contratacoes/{id}/candidatar")
     public Contratacao candidatar(@PathVariable Long id) {
         Contratacao contratacao = contratacaoService.buscar(id);
@@ -200,6 +315,15 @@ public class MatchingContatoContratacaoController {
         return contratacaoService.gravarCandidatura(contratacao);
     }
 
+    @Operation(summary = "Registrar desfecho da contratacao")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Sucesso"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @PatchMapping("/contratacoes/{id}/desfecho")
     public Contratacao desfecho(@PathVariable Long id, @RequestParam String valor) {
         Contratacao contratacao = contratacaoService.buscar(id);

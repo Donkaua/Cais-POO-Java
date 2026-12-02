@@ -1,5 +1,9 @@
 package br.edu.recife.cais.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import br.edu.recife.cais.exception.AcessoNegadoException;
 import br.edu.recife.cais.exception.ConflitoException;
 import br.edu.recife.cais.exception.RegraNegocioException;
@@ -28,6 +32,7 @@ import java.util.List;
  * moderação/governança (Estória 10) e monetização (Estória 11).
  * Regras de papel, assinatura e impulsionamento são aplicadas NESTE controller.
  */
+@Tag(name = "Administracao, Moderacao e Monetizacao", description = "KPIs, fila de moderacao, planos e impulsionamento")
 @RestController
 @RequestMapping("/api")
 public class AdminModeracaoMonetizacaoController {
@@ -52,11 +57,29 @@ public class AdminModeracaoMonetizacaoController {
 
     // ---------- KPIs (Estória 9) ----------
 
+    @Operation(summary = "Recalcular KPIs institucionais")
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "Recurso criado"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @PostMapping("/admin/kpis/recalcular")
     public List<Kpi> recalcularKpis() {
         return kpiService.recalcular();
     }
 
+    @Operation(summary = "Consultar KPIs (ADMIN)")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Sucesso"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @GetMapping("/admin/kpis")
     public List<Kpi> kpis(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate inicio,
@@ -67,6 +90,15 @@ public class AdminModeracaoMonetizacaoController {
 
     // ---------- Moderação e governança (Estória 10) ----------
 
+    @Operation(summary = "Fila de moderacao (ADMIN)")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Sucesso"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @GetMapping("/moderacao/fila")
     public List<Publicacao> fila() {
         // REGRA: moderação restrita ao Comitê (ADMIN)
@@ -74,6 +106,15 @@ public class AdminModeracaoMonetizacaoController {
         return moderacaoService.filaPendente();
     }
 
+    @Operation(summary = "Proximo da fila de moderacao")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Sucesso"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @GetMapping("/moderacao/proximo")
     public ResponseEntity<Publicacao> proximo() {
         // REGRA: moderação restrita ao Comitê (ADMIN)
@@ -85,9 +126,19 @@ public class AdminModeracaoMonetizacaoController {
         return ResponseEntity.ok(publicacaoService.buscar(id));
     }
 
+    @io.swagger.v3.oas.annotations.media.Schema(description = "DTO da API")
     public record DecisaoRequest(DecisaoModeracao decisao, String observacao) {
     }
 
+    @Operation(summary = "Decidir moderacao humana")
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "Recurso criado"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @PostMapping("/moderacao/{idPublicacao}/decisao")
     public LogModeracao decidir(@PathVariable Long idPublicacao,
                                 @RequestBody DecisaoRequest req) {
@@ -104,6 +155,15 @@ public class AdminModeracaoMonetizacaoController {
         return moderacaoService.decidir(idPublicacao, req.decisao(), req.observacao());
     }
 
+    @Operation(summary = "Moderar com IA simulada")
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "Recurso criado"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @PostMapping("/moderacao/{idPublicacao}/ia")
     public LogModeracao moderarComIa(@PathVariable Long idPublicacao) {
         // REGRA: moderação restrita ao Comitê (ADMIN)
@@ -111,6 +171,15 @@ public class AdminModeracaoMonetizacaoController {
         return moderacaoService.moderarComIa(idPublicacao);
     }
 
+    @Operation(summary = "Trilha de auditoria de moderacao")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Sucesso"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @GetMapping("/moderacao/auditoria")
     public List<LogModeracao> auditoria(@RequestParam(required = false) Long conteudo) {
         // REGRA: auditoria restrita ao Comitê (ADMIN)
@@ -120,9 +189,19 @@ public class AdminModeracaoMonetizacaoController {
 
     // ---------- Monetização (Estória 11) ----------
 
+    @io.swagger.v3.oas.annotations.media.Schema(description = "DTO da API")
     public record PlanoRequest(TipoPlano tipo) {
     }
 
+    @Operation(summary = "Contratar plano de assinatura")
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "Recurso criado"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @PostMapping("/planos")
     public ResponseEntity<PlanoAssinatura> contratar(@RequestBody PlanoRequest req) {
         Long idAssinante = authContext.idAtual();
@@ -139,11 +218,29 @@ public class AdminModeracaoMonetizacaoController {
                 .body(monetizacaoService.salvarPlano(plano));
     }
 
+    @Operation(summary = "Listar planos do usuario")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Sucesso"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @GetMapping("/planos")
     public List<PlanoAssinatura> meusPlanos() {
         return monetizacaoService.meusPlanos();
     }
 
+    @Operation(summary = "Cancelar plano (assinante)")
+    @ApiResponses({
+        @ApiResponse(responseCode = "204", description = "Sem conteudo"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @DeleteMapping("/planos/{id}")
     public ResponseEntity<Void> cancelarPlano(@PathVariable Long id) {
         PlanoAssinatura plano = monetizacaoService.buscarPlano(id);
@@ -155,6 +252,15 @@ public class AdminModeracaoMonetizacaoController {
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "Impulsionar publicacao (PLUS/INSTITUICAO)")
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "Recurso criado"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @PostMapping("/impulsionamentos")
     public ResponseEntity<Impulsionamento> impulsionar(@RequestParam Long publicacao) {
         var usuario = authContext.atual();
@@ -179,11 +285,29 @@ public class AdminModeracaoMonetizacaoController {
                 .body(monetizacaoService.salvarImpulsionamento(publicacao));
     }
 
+    @Operation(summary = "Listar impulsionamentos ativos")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Sucesso"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @GetMapping("/impulsionamentos")
     public List<Impulsionamento> impulsionamentos() {
         return monetizacaoService.ativos();
     }
 
+    @Operation(summary = "Encerrar impulsionamento (autor/ADMIN)")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Sucesso"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @PatchMapping("/impulsionamentos/{id}/encerrar")
     public Impulsionamento encerrar(@PathVariable Long id) {
         Impulsionamento imp = monetizacaoService.buscarImpulsionamento(id);

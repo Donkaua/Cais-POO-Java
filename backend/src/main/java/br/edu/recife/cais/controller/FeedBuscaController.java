@@ -1,5 +1,9 @@
 package br.edu.recife.cais.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import br.edu.recife.cais.exception.AcessoNegadoException;
 import br.edu.recife.cais.exception.RegraNegocioException;
 import br.edu.recife.cais.model.Demanda;
@@ -25,6 +29,7 @@ import java.util.Set;
  * Feed segmentado, busca e demandas (Estórias 3–5).
  * Regras de papel, moderação e status são aplicadas NESTE controller.
  */
+@Tag(name = "Feed, Busca e Demandas", description = "Publicacoes no feed segmentado, busca filtrada e cadastro de demandas")
 @RestController
 @RequestMapping("/api")
 public class FeedBuscaController {
@@ -43,12 +48,14 @@ public class FeedBuscaController {
         this.authContext = authContext;
     }
 
+    @io.swagger.v3.oas.annotations.media.Schema(description = "DTO da API")
     public record PublicarRequest(
             @NotNull TipoConteudo tipoConteudo,
             @NotBlank @jakarta.validation.constraints.Size(max = 200) String titulo,
             @NotBlank @jakarta.validation.constraints.Size(max = 4000) String conteudo) {
     }
 
+    @io.swagger.v3.oas.annotations.media.Schema(description = "DTO da API")
     public record CriarDemandaRequest(
             @NotNull TipoDemanda tipoDemanda,
             @NotBlank @jakarta.validation.constraints.Size(max = 200) String titulo,
@@ -59,6 +66,15 @@ public class FeedBuscaController {
 
     // ---------- Feed segmentado (Estória 3) ----------
 
+    @Operation(summary = "Publicar conteudo no feed")
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "Recurso criado"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @PostMapping("/publicacoes")
     public ResponseEntity<Publicacao> publicar(
             @RequestBody @jakarta.validation.Valid PublicarRequest req) {
@@ -82,6 +98,15 @@ public class FeedBuscaController {
         return ResponseEntity.status(HttpStatus.CREATED).body(salva);
     }
 
+    @Operation(summary = "Listar feed de publicacoes aprovadas")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Sucesso"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @GetMapping("/feed")
     public List<Publicacao> feed(@RequestParam(required = false) TipoConteudo secao) {
         if (secao != null) {
@@ -90,16 +115,43 @@ public class FeedBuscaController {
         return publicacaoService.aprovadas();
     }
 
+    @Operation(summary = "Listar feed por secao")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Sucesso"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @GetMapping("/feed/{secao}")
     public List<Publicacao> feedPorSecao(@PathVariable TipoConteudo secao) {
         return publicacaoService.porSecao(secao);
     }
 
+    @Operation(summary = "Consultar publicacao")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Sucesso"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @GetMapping("/publicacoes/{id}")
     public Publicacao buscarPublicacao(@PathVariable Long id) {
         return publicacaoService.consultar(id);
     }
 
+    @Operation(summary = "Remover publicacao (autor ou ADMIN)")
+    @ApiResponses({
+        @ApiResponse(responseCode = "204", description = "Sem conteudo"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @DeleteMapping("/publicacoes/{id}")
     public ResponseEntity<Void> removerPublicacao(@PathVariable Long id) {
         Publicacao publicacao = publicacaoService.buscar(id);
@@ -114,6 +166,15 @@ public class FeedBuscaController {
 
     // ---------- Busca e filtros (Estória 4) ----------
 
+    @Operation(summary = "Buscar projetos, perfis e publicacoes com filtros")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Sucesso"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @GetMapping("/busca")
     public BuscaService.ResultadoBusca busca(
             @RequestParam(required = false) String termo,
@@ -135,6 +196,15 @@ public class FeedBuscaController {
 
     // ---------- Demandas (Estória 5) ----------
 
+    @Operation(summary = "Criar demanda (EMPRESA/GOVERNO)")
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "Recurso criado"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @PostMapping("/demandas")
     public ResponseEntity<Demanda> criarDemanda(
             @RequestBody @jakarta.validation.Valid CriarDemandaRequest req) {
@@ -165,16 +235,43 @@ public class FeedBuscaController {
         return ResponseEntity.status(HttpStatus.CREATED).body(salva);
     }
 
+    @Operation(summary = "Listar demandas por status")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Sucesso"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @GetMapping("/demandas")
     public List<Demanda> demandas(@RequestParam(required = false) StatusDemanda status) {
         return demandaService.porStatus(status);
     }
 
+    @Operation(summary = "Consultar demanda")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Sucesso"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @GetMapping("/demandas/{id}")
     public Demanda buscarDemanda(@PathVariable Long id) {
         return demandaService.buscar(id);
     }
 
+    @Operation(summary = "Alterar status da demanda (dono)")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Sucesso"),
+        @ApiResponse(responseCode = "400", description = "Dados invalidos ou regra de negocio violada"),
+        @ApiResponse(responseCode = "401", description = "Nao autenticado"),
+        @ApiResponse(responseCode = "403", description = "Acesso negado"),
+        @ApiResponse(responseCode = "404", description = "Recurso nao encontrado"),
+        @ApiResponse(responseCode = "500", description = "Erro interno")
+    })
     @PatchMapping("/demandas/{id}/status")
     public Demanda statusDemanda(@PathVariable Long id, @RequestParam StatusDemanda status) {
         Demanda demanda = demandaService.buscar(id);
