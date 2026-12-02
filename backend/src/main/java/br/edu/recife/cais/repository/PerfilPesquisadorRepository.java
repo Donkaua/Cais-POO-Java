@@ -1,6 +1,6 @@
 package br.edu.recife.cais.repository;
 
-import br.edu.recife.cais.domain.PerfilPesquisador;
+import br.edu.recife.cais.model.PerfilPesquisador;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;

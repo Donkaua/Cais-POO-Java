@@ -1,7 +1,7 @@
 package br.edu.recife.cais.repository;
 
-import br.edu.recife.cais.domain.Impulsionamento;
-import br.edu.recife.cais.domain.enums.StatusImpulsionamento;
+import br.edu.recife.cais.model.Impulsionamento;
+import br.edu.recife.cais.model.enums.StatusImpulsionamento;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;

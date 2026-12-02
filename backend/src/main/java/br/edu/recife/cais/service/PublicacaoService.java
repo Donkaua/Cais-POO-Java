@@ -1,15 +1,14 @@
 package br.edu.recife.cais.service;
 
-import br.edu.recife.cais.domain.Publicacao;
-import br.edu.recife.cais.domain.enums.StatusModeracao;
-import br.edu.recife.cais.domain.enums.TipoConta;
-import br.edu.recife.cais.domain.enums.TipoConteudo;
+import br.edu.recife.cais.model.Publicacao;
+import br.edu.recife.cais.model.enums.StatusModeracao;
+import br.edu.recife.cais.model.enums.TipoConta;
+import br.edu.recife.cais.model.enums.TipoConteudo;
 import br.edu.recife.cais.exception.AcessoNegadoException;
 import br.edu.recife.cais.exception.RecursoNaoEncontradoException;
 import br.edu.recife.cais.repository.PublicacaoRepository;
 import br.edu.recife.cais.security.AuthContext;
-import br.edu.recife.cais.service.ia.ServicoIAMock;
-import br.edu.recife.cais.structures.Fila;
+import br.edu.recife.cais.interfaces.ServicoIA;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,19 +17,17 @@ import java.util.List;
 /**
  * Estória 3 — Publicação no feed segmentado.
  * Regras: seções fixas, papel da conta, moderação automática por IA.
- * A fila de moderação usa a estrutura Fila (Estrutura de Dados).
+ * A moderação consulta as publicações sinalizadas no banco.
  */
 @Service
 public class PublicacaoService {
 
-    public static final Fila<Long> FILA_MODERACAO = new Fila<>();
-
     private final PublicacaoRepository publicacaoRepository;
-    private final ServicoIAMock ia;
+    private final ServicoIA ia;
     private final AuthContext authContext;
 
     public PublicacaoService(PublicacaoRepository publicacaoRepository,
-                             ServicoIAMock ia, AuthContext authContext) {
+                             ServicoIA ia, AuthContext authContext) {
         this.publicacaoRepository = publicacaoRepository;
         this.ia = ia;
         this.authContext = authContext;
@@ -48,7 +45,7 @@ public class PublicacaoService {
                     + publicacao.getSecaoFeed() + ".");
         }
 
-        ServicoIAMock.ResultadoModeracaoIA resultado = ia.moderar(titulo, conteudo);
+        ServicoIA.ResultadoModeracaoIA resultado = ia.moderar(titulo, conteudo);
         if (resultado.sinalizar()) {
             publicacao.setStatusModeracao(StatusModeracao.SINALIZADO);
         } else {
@@ -56,10 +53,20 @@ public class PublicacaoService {
         }
 
         Publicacao salva = publicacaoRepository.save(publicacao);
-        if (resultado.sinalizar()) {
-            FILA_MODERACAO.enfileirar(salva.getId());
-        }
         return salva;
+    }
+
+    public List<Publicacao> aprovadas() {
+        return publicacaoRepository.findByStatusModeracao(StatusModeracao.APROVADO);
+    }
+
+    public Publicacao consultar(Long id) {
+        Publicacao p = buscar(id);
+        var visitante = authContext.opcional();
+        if (p.getStatusModeracao() != StatusModeracao.APROVADO && (visitante == null
+                || (!p.getIdUsuario().equals(visitante.id()) && visitante.tipoConta() != TipoConta.ADMIN)))
+            throw new AcessoNegadoException("Publicacao indisponivel.");
+        return p;
     }
 
     public List<Publicacao> porSecao(TipoConteudo tipoConteudo) {

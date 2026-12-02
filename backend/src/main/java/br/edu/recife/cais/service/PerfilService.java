@@ -1,14 +1,14 @@
 package br.edu.recife.cais.service;
 
-import br.edu.recife.cais.domain.PerfilPesquisador;
-import br.edu.recife.cais.domain.Usuario;
-import br.edu.recife.cais.domain.enums.TipoConta;
-import br.edu.recife.cais.domain.enums.Visibilidade;
+import br.edu.recife.cais.model.PerfilPesquisador;
+import br.edu.recife.cais.model.Usuario;
+import br.edu.recife.cais.model.enums.TipoConta;
+import br.edu.recife.cais.model.enums.Visibilidade;
 import br.edu.recife.cais.exception.AcessoNegadoException;
 import br.edu.recife.cais.exception.RecursoNaoEncontradoException;
 import br.edu.recife.cais.repository.PerfilPesquisadorRepository;
 import br.edu.recife.cais.repository.UsuarioRepository;
-import br.edu.recife.cais.service.ia.ServicoIAMock;
+import br.edu.recife.cais.interfaces.ServicoIA;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,10 +23,10 @@ public class PerfilService {
 
     private final PerfilPesquisadorRepository perfilRepository;
     private final UsuarioRepository usuarioRepository;
-    private final ServicoIAMock ia;
+    private final ServicoIA ia;
 
     public PerfilService(PerfilPesquisadorRepository perfilRepository,
-                         UsuarioRepository usuarioRepository, ServicoIAMock ia) {
+                         UsuarioRepository usuarioRepository, ServicoIA ia) {
         this.perfilRepository = perfilRepository;
         this.usuarioRepository = usuarioRepository;
         this.ia = ia;
@@ -34,7 +34,7 @@ public class PerfilService {
 
     @Transactional
     public PerfilPesquisador criar(Long idUsuarioCriador, String instituicao,
-                                   String areaConhecimento, String linkLattes) {
+                                   String areaConhecimento, String linkLattes, java.util.Set<String> tagsOds) {
         Usuario dono = usuarioRepository.findById(idUsuarioCriador)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Usuario nao encontrado."));
         if (dono.getTipoConta() != TipoConta.PESQUISADOR) {
@@ -46,6 +46,7 @@ public class PerfilService {
         }
         PerfilPesquisador perfil = new PerfilPesquisador(idUsuarioCriador, instituicao, areaConhecimento);
         perfil.setLinkLattes(linkLattes);
+        if (tagsOds != null && !tagsOds.isEmpty()) perfil.substituirOds(tagsOds);
         return perfilRepository.save(perfil);
     }
 
@@ -53,7 +54,7 @@ public class PerfilService {
     public PerfilPesquisador atualizarResumo(Long idPerfil, Long idUsuarioAtual, String novoResumo) {
         PerfilPesquisador perfil = buscar(idPerfil);
         verificarDono(perfil, idUsuarioAtual);
-        if (novoResumo == null || novoResumo.isBlank()) {
+        if (novoResumo == null || novoResumo.isBlank() || novoResumo.length() > 2000) {
             throw new br.edu.recife.cais.exception.RegraNegocioException(
                     "O resumo nao pode ser vazio.");
         }
@@ -103,35 +104,19 @@ public class PerfilService {
                         "Perfil nao encontrado: " + idPerfil));
     }
 
-    /**
-     * Exibição conforme nível de visibilidade do visitante (LGPD).
-     * visitante null = anônimo; só campos PUBLICO aparecem.
-     */
-    public PerfilPesquisador visaoParaVisitante(Long idPerfil, TipoConta tipoVisitante) {
+    @Transactional
+    public PerfilPesquisador atualizarDados(Long idPerfil, Long idUsuarioAtual, String instituicao,
+                                            String area, String lattes, java.util.Set<String> ods) {
         PerfilPesquisador perfil = buscar(idPerfil);
-        boolean recrutadorAutenticado = tipoVisitante == TipoConta.EMPRESA
-                || tipoVisitante == TipoConta.GOVERNO
-                || tipoVisitante == TipoConta.INSTITUICAO;
-
-        if (!permite(perfil.getVisibilidadeResumo(), recrutadorAutenticado)) {
-            perfil.setResumoPublico(null);
-            perfil.setResumoSugeridoIa(null);
+        verificarDono(perfil, idUsuarioAtual);
+        if (instituicao == null || instituicao.isBlank() || area == null || area.isBlank()) {
+            throw new IllegalArgumentException("Instituicao e area sao obrigatorias.");
         }
-        if (!permite(perfil.getVisibilidadeContato(), recrutadorAutenticado)) {
-            perfil.setLinkLattes(null);
-        }
-        if (!permite(perfil.getVisibilidadeProducao(), recrutadorAutenticado)) {
-            perfil.getTagsOdsSet().clear();
-        }
-        return perfil;
-    }
-
-    private boolean permite(Visibilidade visibilidade, boolean recrutadorAutenticado) {
-        return switch (visibilidade) {
-            case PUBLICO -> true;
-            case RECRUTADOR -> recrutadorAutenticado;
-            case PRIVADO -> false;
-        };
+        perfil.substituirOds(ods);
+        perfil.setInstituicao(instituicao);
+        perfil.setAreaConhecimento(area);
+        perfil.setLinkLattes(lattes);
+        return perfilRepository.save(perfil);
     }
 
     private void verificarDono(PerfilPesquisador perfil, Long idUsuarioAtual) {

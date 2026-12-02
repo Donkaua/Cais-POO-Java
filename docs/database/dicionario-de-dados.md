@@ -9,7 +9,7 @@
 
 | Campo | Tipo | Tamanho | Nulo | PK | FK | Default | Domínio / Observação |
 |-------|------|---------|------|----|----|---------|----------------------|
-| id_usuario | INT IDENTITY(1000,10) | 4 | Não | Sim | — | auto | Autonumeração iniciando em 1000, incremento 10 |
+| id_usuario | BIGINT IDENTITY(1000,10) | 8 | Não | Sim | — | auto | Autonumeração iniciando em 1000, incremento 10 |
 | nome | VARCHAR | 150 | Não | — | — | — | Nome completo do usuário |
 | email | VARCHAR | 200 | Não | — | — | — | Único no sistema (login) |
 | senha_hash | VARCHAR | 255 | Não | — | — | — | Hash BCrypt da senha |
@@ -23,8 +23,8 @@
 
 | Campo | Tipo | Tamanho | Nulo | PK | FK | Default | Domínio / Observação |
 |-------|------|---------|------|----|----|---------|----------------------|
-| id_perfil | INT IDENTITY | 4 | Não | Sim | — | auto | Chave natural do perfil |
-| id_usuario | INT | 4 | Não | — | Sim → USUARIO (CASCADE) | — | 1:1 com usuário (UNIQUE) |
+| id_perfil | BIGINT IDENTITY | 8 | Não | Sim | — | auto | Chave natural do perfil |
+| id_usuario | BIGINT | 8 | Não | — | Sim → USUARIO (CASCADE) | — | 1:1 com usuário (UNIQUE) |
 | instituicao | VARCHAR | 150 | Não | — | — | — | Instituição de vínculo |
 | area_conhecimento | VARCHAR | 120 | Não | — | — | — | Área principal de atuação |
 | link_lattes | VARCHAR | 255 | Sim | — | — | — | URL do currículo Lattes |
@@ -41,8 +41,8 @@
 
 | Campo | Tipo | Tamanho | Nulo | PK | FK | Default | Domínio / Observação |
 |-------|------|---------|------|----|----|---------|----------------------|
-| id_projeto | INT IDENTITY | 4 | Não | Sim | — | auto | |
-| id_perfil | INT | 4 | Não | — | Sim → PERFIL_PESQUISADOR | — | Dono do projeto |
+| id_projeto | BIGINT IDENTITY | 8 | Não | Sim | — | auto | |
+| id_perfil | BIGINT | 8 | Não | — | Sim → PERFIL_PESQUISADOR | — | Dono do projeto |
 | titulo | VARCHAR | 200 | Não | — | — | — | Título da pesquisa |
 | resumo_academico | VARCHAR | 4000 | Não | — | — | — | Texto original do pesquisador |
 | resumo_mercadologico_ia | VARCHAR | 4000 | Sim | — | — | — | Tradução gerada pela IA (editável) |
@@ -57,8 +57,8 @@
 
 | Campo | Tipo | Tamanho | Nulo | PK | FK | Default | Domínio / Observação |
 |-------|------|---------|------|----|----|---------|----------------------|
-| id_publicacao | INT IDENTITY | 4 | Não | Sim | — | auto | |
-| id_usuario | INT | 4 | Não | — | Sim → USUARIO | — | Autor |
+| id_publicacao | BIGINT IDENTITY | 8 | Não | Sim | — | auto | |
+| id_usuario | BIGINT | 8 | Não | — | Sim → USUARIO | — | Autor |
 | tipo_conteudo | VARCHAR | 40 | Não | — | — | — | PESQUISA / EDITAL / VAGA / BOLSA / DEMANDA |
 | titulo | VARCHAR | 200 | Não | — | — | — | Título do card do feed |
 | conteudo | VARCHAR | 4000 | Não | — | — | — | Corpo do texto |
@@ -71,8 +71,8 @@
 
 | Campo | Tipo | Tamanho | Nulo | PK | FK | Default | Domínio / Observação |
 |-------|------|---------|------|----|----|---------|----------------------|
-| id_demanda | INT IDENTITY | 4 | Não | Sim | — | auto | |
-| id_usuario | INT | 4 | Não | — | Sim → USUARIO | — | Conta EMPRESA/GOVERNO |
+| id_demanda | BIGINT IDENTITY | 8 | Não | Sim | — | auto | |
+| id_usuario | BIGINT | 8 | Não | — | Sim → USUARIO | — | Conta EMPRESA/GOVERNO |
 | tipo_demanda | VARCHAR | 40 | Não | — | — | — | DESAFIO / PROBLEMA_PUBLICO / EDITAL / VAGA / BOLSA |
 | titulo | VARCHAR | 200 | Não | — | — | — | |
 | descricao | VARCHAR | 4000 | Não | — | — | — | Descrição do problema/oportunidade |
@@ -86,10 +86,10 @@
 
 | Campo | Tipo | Tamanho | Nulo | PK | FK | Default | Domínio / Observação |
 |-------|------|---------|------|----|----|---------|----------------------|
-| id_match | INT IDENTITY | 4 | Não | Sim | — | auto | |
-| id_demanda | INT | 4 | Não | — | Sim → DEMANDA | — | Lado demanda do N:N |
-| id_projeto | INT | 4 | Sim | — | Sim → PROJETO | — | Solução (alternante com perfil) |
-| id_perfil | INT | 4 | Sim | — | Sim → PERFIL_PESQUISADOR | — | Solução (alternante com projeto) |
+| id_match | BIGINT IDENTITY | 8 | Não | Sim | — | auto | |
+| id_demanda | BIGINT | 8 | Não | — | Sim → DEMANDA | — | Lado demanda do N:N |
+| id_projeto | BIGINT | 8 | Sim | — | Sim → PROJETO | — | Solução (alternante com perfil) |
+| id_perfil | BIGINT | 8 | Sim | — | Sim → PERFIL_PESQUISADOR | — | Solução (alternante com projeto) |
 | score_compatibilidade | DECIMAL(5,2) | — | Não | — | — | — | 0.00 a 100.00 (CHECK) |
 | justificativa_ia | VARCHAR | 1000 | Não | — | — | — | Texto gerado pela IA simulada |
 | data_match | DATETIME2 | 8 | Não | — | — | GETDATE() | |
@@ -100,10 +100,10 @@
 
 | Campo | Tipo | Tamanho | Nulo | PK | FK | Default | Domínio / Observação |
 |-------|------|---------|------|----|----|---------|----------------------|
-| id_contato | INT IDENTITY | 4 | Não | Sim | — | auto | |
-| id_origem | INT | 4 | Não | — | Sim → USUARIO | — | Quem solicita |
-| id_destino | INT | 4 | Não | — | Sim → USUARIO | — | Quem é contatado |
-| id_match | INT | 4 | Sim | — | Sim → MATCHES | — | Match de origem (quando houver) |
+| id_contato | BIGINT IDENTITY | 8 | Não | Sim | — | auto | |
+| id_origem | BIGINT | 8 | Não | — | Sim → USUARIO | — | Quem solicita |
+| id_destino | BIGINT | 8 | Não | — | Sim → USUARIO | — | Quem é contatado |
+| id_match | BIGINT | 8 | Sim | — | Sim → MATCHES | — | Match de origem (quando houver) |
 | status_contato | VARCHAR | 30 | Não | — | — | SOLICITADO | SOLICITADO / EM_ANDAMENTO / ENCERRADO / BLOQUEADO |
 | status_nda | VARCHAR | 30 | Não | — | — | NAO_EXIGIDO | NAO_EXIGIDO / PENDENTE / ASSINADO / RECUSADO |
 | data_contato | DATETIME2 | 8 | Não | — | — | GETDATE() | |
@@ -114,10 +114,12 @@
 
 | Campo | Tipo | Tamanho | Nulo | PK | FK | Default | Domínio / Observação |
 |-------|------|---------|------|----|----|---------|----------------------|
-| id_nda | INT IDENTITY | 4 | Não | Sim | — | auto | |
-| id_contato | INT | 4 | Não | — | Sim → CONTATO (UNIQUE) | — | 1:1 com contato |
+| id_nda | BIGINT IDENTITY | 8 | Não | Sim | — | auto | |
+| id_contato | BIGINT | 8 | Não | — | Sim → CONTATO (UNIQUE) | — | 1:1 com contato |
 | status | VARCHAR | 30 | Não | — | — | PENDENTE | PENDENTE / ASSINADO / RECUSADO |
-| data_assinatura | DATETIME2 | 8 | Sim | — | — | NULL | Preenchida na assinatura |
+| data_assinatura | DATETIME2 | 8 | Sim | — | — | NULL | Preenchida após ambas as assinaturas |
+| assinatura_origem | DATETIME2 | 8 | Sim | — | — | NULL | Data do aceite do solicitante |
+| assinatura_destino | DATETIME2 | 8 | Sim | — | — | NULL | Data do aceite do destinatário |
 
 ---
 
@@ -125,8 +127,8 @@
 
 | Campo | Tipo | Tamanho | Nulo | PK | FK | Default | Domínio / Observação |
 |-------|------|---------|------|----|----|---------|----------------------|
-| id_contratacao | INT IDENTITY | 4 | Não | Sim | — | auto | |
-| id_match | INT | 4 | Não | — | Sim → MATCHES | — | Deve existir match válido |
+| id_contratacao | BIGINT IDENTITY | 8 | Não | Sim | — | auto | |
+| id_match | BIGINT | 8 | Não | — | Sim → MATCHES | — | Deve existir match válido |
 | tipo_oportunidade | VARCHAR | 40 | Não | — | — | — | VAGA / PILOTO / PARCERIA / PROJETO |
 | status | VARCHAR | 30 | Não | — | — | ABERTA | ABERTA / CANDIDATURA_ABERTA / EM_NEGOCIACAO / ENCERRADA |
 | data_abertura | DATETIME2 | 8 | Não | — | — | GETDATE() | |
@@ -138,9 +140,9 @@
 
 | Campo | Tipo | Tamanho | Nulo | PK | FK | Default | Domínio / Observação |
 |-------|------|---------|------|----|----|---------|----------------------|
-| id_plano | INT IDENTITY | 4 | Não | Sim | — | auto | |
+| id_plano | BIGINT IDENTITY | 8 | Não | Sim | — | auto | |
 | tipo_plano | VARCHAR | 40 | Não | — | — | — | PLUS / INSTITUCIONAL / B2B |
-| id_assinante | INT | 4 | Não | — | Sim → USUARIO | — | |
+| id_assinante | BIGINT | 8 | Não | — | Sim → USUARIO | — | |
 | status | VARCHAR | 30 | Não | — | — | ATIVO | ATIVO / SUSPENSO / CANCELADO |
 | data_inicio | DATETIME2 | 8 | Não | — | — | GETDATE() | |
 | data_fim | DATETIME2 | 8 | Sim | — | — | NULL | Preenchido no cancelamento |
@@ -151,8 +153,8 @@
 
 | Campo | Tipo | Tamanho | Nulo | PK | FK | Default | Domínio / Observação |
 |-------|------|---------|------|----|----|---------|----------------------|
-| id_impulsionamento | INT IDENTITY | 4 | Não | Sim | — | auto | |
-| id_publicacao | INT | 4 | Não | — | Sim → PUBLICACAO | — | Conteúdo patrocinado |
+| id_impulsionamento | BIGINT IDENTITY | 8 | Não | Sim | — | auto | |
+| id_publicacao | BIGINT | 8 | Não | — | Sim → PUBLICACAO | — | Conteúdo patrocinado |
 | status | VARCHAR | 30 | Não | — | — | ATIVO | ATIVO / ENCERRADO / CANCELADO |
 | inicio | DATETIME2 | 8 | Não | — | — | GETDATE() | |
 | fim | DATETIME2 | 8 | Sim | — | — | NULL | |
@@ -163,11 +165,11 @@
 
 | Campo | Tipo | Tamanho | Nulo | PK | FK | Default | Domínio / Observação |
 |-------|------|---------|------|----|----|---------|----------------------|
-| id_log_moderacao | INT IDENTITY | 4 | Não | Sim | — | auto | |
-| id_conteudo | INT | 4 | Não | — | Sim → PUBLICACAO | — | Conteúdo auditado |
+| id_log_moderacao | BIGINT IDENTITY | 8 | Não | Sim | — | auto | |
+| id_conteudo | BIGINT | 8 | Não | — | Sim → PUBLICACAO | — | Conteúdo auditado |
 | resultado_ia | VARCHAR | 40 | Não | — | — | — | APROVADO_AUTOMATICO / SPAM_SUSPEITO / FORA_DE_ESCOPO / REVISAO_MANUAL |
 | decisao_humana | VARCHAR | 40 | Sim | — | — | NULL | APROVADO / REJEITADO / PENDENTE |
-| responsavel | INT | 4 | Sim | — | Sim → USUARIO | — | Membro do comitê |
+| responsavel | BIGINT | 8 | Sim | — | Sim → USUARIO | — | Membro do comitê |
 | data_decisao | DATETIME2 | 8 | Não | — | — | GETDATE() | |
 | observacao | VARCHAR | 1000 | Sim | — | — | NULL | Justificativa da decisão |
 
@@ -177,7 +179,7 @@
 
 | Campo | Tipo | Tamanho | Nulo | PK | FK | Default | Domínio / Observação |
 |-------|------|---------|------|----|----|---------|----------------------|
-| id_kpi | INT IDENTITY | 4 | Não | Sim | — | auto | |
+| id_kpi | BIGINT IDENTITY | 8 | Não | Sim | — | auto | |
 | tipo_kpi | VARCHAR | 80 | Não | — | — | — | Ex.: MATCHES_GERADOS, TAXA_CONVERSION_MATCH |
 | valor | DECIMAL(18,4) | — | Não | — | — | — | ≥ 0 (CHECK) |
 | periodo | DATE | — | Não | — | — | — | Dia do indicador |
@@ -193,17 +195,22 @@
 ### PERFIL_ODS
 | Campo | Tipo | Nulo | PK | FK |
 |-------|------|------|----|----|
-| id_perfil | INT | Não | Sim | → PERFIL_PESQUISADOR (CASCADE) |
+| id_perfil | BIGINT | Não | Sim | → PERFIL_PESQUISADOR (CASCADE) |
 | ods | VARCHAR(10) | Não | Sim | — | Ex.: ODS-11 |
 
 ### PROJETO_ODS
 | Campo | Tipo | Nulo | PK | FK |
 |-------|------|------|----|----|
-| id_projeto | INT | Não | Sim | → PROJETO (CASCADE) |
+| id_projeto | BIGINT | Não | Sim | → PROJETO (CASCADE) |
 | ods | VARCHAR(10) | Não | Sim | — |
 
 ### DEMANDA_ODS
 | Campo | Tipo | Nulo | PK | FK |
 |-------|------|------|----|----|
-| id_demanda | INT | Não | Sim | → DEMANDA (CASCADE) |
+| id_demanda | BIGINT | Não | Sim | → DEMANDA (CASCADE) |
 | ods | VARCHAR(10) | Não | Sim | — |
+
+
+### Revisão V4
+- NDA: `assinatura_origem` e `assinatura_destino` (DATETIME2, opcionais até a assinatura). Status ASSINADO exige ambas e data_assinatura.
+- MATCHES: exatamente uma FK candidata (projeto OU perfil); índices únicos filtrados por demanda e candidato.

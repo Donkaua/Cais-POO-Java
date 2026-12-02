@@ -1,6 +1,6 @@
 package br.edu.recife.cais.security;
 
-import br.edu.recife.cais.domain.enums.TipoConta;
+import br.edu.recife.cais.model.enums.TipoConta;
 import br.edu.recife.cais.exception.AcessoNegadoException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -17,7 +17,7 @@ public class AuthContext {
 
     public UsuarioAtual atual() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || auth.getAuthorities().isEmpty()) {
+        if (auth == null || !auth.isAuthenticated() || auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken || auth.getAuthorities().isEmpty()) {
             throw new AcessoNegadoException("Usuario nao autenticado.");
         }
         String email = auth.getName();
@@ -37,6 +37,10 @@ public class AuthContext {
                 .orElseThrow(() -> new AcessoNegadoException("Identificador do usuario ausente."));
 
         return new UsuarioAtual(id, email, tipoConta);
+    }
+
+    public UsuarioAtual opcional() {
+        try { return atual(); } catch (AcessoNegadoException e) { return null; }
     }
 
     public Long idAtual() {

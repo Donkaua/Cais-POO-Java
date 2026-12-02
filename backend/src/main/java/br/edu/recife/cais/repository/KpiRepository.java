@@ -1,6 +1,6 @@
 package br.edu.recife.cais.repository;
 
-import br.edu.recife.cais.domain.Kpi;
+import br.edu.recife.cais.model.Kpi;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.LocalDate;

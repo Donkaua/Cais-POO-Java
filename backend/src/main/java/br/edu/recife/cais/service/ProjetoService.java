@@ -1,13 +1,13 @@
 package br.edu.recife.cais.service;
 
-import br.edu.recife.cais.domain.PerfilPesquisador;
-import br.edu.recife.cais.domain.Projeto;
-import br.edu.recife.cais.domain.enums.StatusPublicacao;
+import br.edu.recife.cais.model.PerfilPesquisador;
+import br.edu.recife.cais.model.Projeto;
+import br.edu.recife.cais.model.enums.StatusPublicacao;
 import br.edu.recife.cais.exception.AcessoNegadoException;
 import br.edu.recife.cais.exception.RecursoNaoEncontradoException;
 import br.edu.recife.cais.repository.ProjetoRepository;
 import br.edu.recife.cais.security.AuthContext;
-import br.edu.recife.cais.service.ia.ServicoIAMock;
+import br.edu.recife.cais.interfaces.ServicoIA;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,11 +23,11 @@ public class ProjetoService {
 
     private final ProjetoRepository projetoRepository;
     private final PerfilService perfilService;
-    private final ServicoIAMock ia;
+    private final ServicoIA ia;
     private final AuthContext authContext;
 
     public ProjetoService(ProjetoRepository projetoRepository, PerfilService perfilService,
-                          ServicoIAMock ia, AuthContext authContext) {
+                          ServicoIA ia, AuthContext authContext) {
         this.projetoRepository = projetoRepository;
         this.perfilService = perfilService;
         this.ia = ia;
@@ -58,6 +58,7 @@ public class ProjetoService {
     @Transactional
     public Projeto atualizarTags(Long idProjeto, Set<String> novasTags) {
         Projeto projeto = buscar(idProjeto);
+        exigirDono(projeto);
         projeto.substituirOds(novasTags); // edição manual sobrepõe IA
         return projetoRepository.save(projeto);
     }
@@ -65,6 +66,7 @@ public class ProjetoService {
     @Transactional
     public Projeto publicar(Long idProjeto) {
         Projeto projeto = buscar(idProjeto);
+        exigirDono(projeto);
         if (projeto.getResumoAcademico() == null || projeto.getResumoAcademico().isBlank()) {
             throw new br.edu.recife.cais.exception.RegraNegocioException(
                     "Resumo academico obrigatorio para publicar.");
@@ -73,16 +75,48 @@ public class ProjetoService {
         return projetoRepository.save(projeto);
     }
 
-    /**
-     * Detalhes técnicos sensíveis: liberados apenas após NDA assinado
-     * (regra da Estória 7 aplicada ao projeto).
-     */
-    public Projeto detalhesProtegidos(Long idProjeto, boolean ndaAssinado) {
-        Projeto projeto = buscar(idProjeto);
-        if (!ndaAssinado) {
-            projeto.setDetalhesTecnicos(null);
+    public Long dono(Projeto projeto) {
+        return perfilService.buscar(projeto.getIdPerfil()).getIdUsuario();
+    }
+
+    private void exigirDono(Projeto projeto) {
+        if (!dono(projeto).equals(authContext.idAtual())) {
+            throw new AcessoNegadoException("Apenas o autor pode alterar o projeto.");
         }
+    }
+
+    public boolean visivel(Projeto projeto, AuthContext.UsuarioAtual visitante) {
+        PerfilPesquisador perfil = perfilService.buscar(projeto.getIdPerfil());
+        if (visitante != null && perfil.getIdUsuario().equals(visitante.id())) return true;
+        return projeto.getStatusPublicacao() == StatusPublicacao.PUBLICADO
+                && br.edu.recife.cais.model.dto.PerfilResposta.permite(perfil.getVisibilidadeProducao(), visitante, perfil.getIdUsuario());
+    }
+
+    public Projeto consultar(Long id) {
+        Projeto projeto = buscar(id);
+        if (!visivel(projeto, authContext.opcional())) throw new AcessoNegadoException("Projeto nao disponivel para este visitante.");
         return projeto;
+    }
+
+    @Transactional
+    public Projeto atualizar(Long id, String titulo, String resumo, String area, Set<String> tags) {
+        Projeto projeto = buscar(id);
+        exigirDono(projeto);
+        projeto.substituirOds(tags);
+        projeto.setTitulo(titulo);
+        projeto.setResumoAcademico(resumo);
+        projeto.setAreaConhecimento(area);
+        projeto.setResumoMercadologicoIa(ia.traduzirParaMercado(resumo));
+        return projetoRepository.save(projeto);
+    }
+
+    @Transactional
+    public Projeto atualizarDetalhes(Long id, String detalhes) {
+        Projeto projeto = buscar(id);
+        exigirDono(projeto);
+        if (detalhes != null && detalhes.length() > 4000) throw new IllegalArgumentException("Detalhes excedem 4000 caracteres.");
+        projeto.setDetalhesTecnicos(detalhes);
+        return projetoRepository.save(projeto);
     }
 
     public Projeto buscar(Long idProjeto) {
@@ -92,11 +126,11 @@ public class ProjetoService {
     }
 
     public List<Projeto> porPerfil(Long idPerfil) {
-        return projetoRepository.findByIdPerfil(idPerfil);
+        return projetoRepository.findByIdPerfil(idPerfil).stream().filter(p -> visivel(p, authContext.opcional())).toList();
     }
 
     public List<Projeto> publicados() {
-        return projetoRepository.findByStatusPublicacao(StatusPublicacao.PUBLICADO);
+        return projetoRepository.findByStatusPublicacao(StatusPublicacao.PUBLICADO).stream().filter(p -> visivel(p, authContext.opcional())).toList();
     }
 
     @Transactional
@@ -106,7 +140,7 @@ public class ProjetoService {
         var tipo = authContext.tipoContaAtual();
         boolean dono = projeto.getIdPerfil() != null && perfilService.buscar(projeto.getIdPerfil())
                 .getIdUsuario().equals(idAtual);
-        if (!dono && tipo != br.edu.recife.cais.domain.enums.TipoConta.ADMIN) {
+        if (!dono && tipo != br.edu.recife.cais.model.enums.TipoConta.ADMIN) {
             throw new AcessoNegadoException("Apenas o dono ou administrador pode remover o projeto.");
         }
         projetoRepository.delete(projeto);

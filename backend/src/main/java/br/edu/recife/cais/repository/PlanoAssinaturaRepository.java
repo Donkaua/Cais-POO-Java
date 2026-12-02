@@ -1,8 +1,8 @@
 package br.edu.recife.cais.repository;
 
-import br.edu.recife.cais.domain.PlanoAssinatura;
-import br.edu.recife.cais.domain.enums.StatusAssinatura;
-import br.edu.recife.cais.domain.enums.TipoPlano;
+import br.edu.recife.cais.model.PlanoAssinatura;
+import br.edu.recife.cais.model.enums.StatusAssinatura;
+import br.edu.recife.cais.model.enums.TipoPlano;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;

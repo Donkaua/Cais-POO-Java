@@ -1,20 +1,20 @@
 package br.edu.recife.cais.service;
 
-import br.edu.recife.cais.domain.Demanda;
-import br.edu.recife.cais.domain.Match;
-import br.edu.recife.cais.domain.PerfilPesquisador;
-import br.edu.recife.cais.domain.Projeto;
+import br.edu.recife.cais.model.Demanda;
+import br.edu.recife.cais.model.Match;
+import br.edu.recife.cais.model.PerfilPesquisador;
+import br.edu.recife.cais.model.Projeto;
 import br.edu.recife.cais.exception.RecursoNaoEncontradoException;
 import br.edu.recife.cais.repository.MatchRepository;
 import br.edu.recife.cais.repository.PerfilPesquisadorRepository;
 import br.edu.recife.cais.repository.ProjetoRepository;
-import br.edu.recife.cais.service.ia.ServicoIAMock;
+import br.edu.recife.cais.interfaces.ServicoIA;
+
 import br.edu.recife.cais.structures.Ordenacao;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -30,88 +30,83 @@ public class MatchingService {
     private final MatchRepository matchRepository;
     private final ProjetoRepository projetoRepository;
     private final PerfilPesquisadorRepository perfilRepository;
-    private final ServicoIAMock ia;
+    private final ServicoIA ia;
     private final DemandaService demandaService;
+    private final br.edu.recife.cais.security.AuthContext authContext;
 
     public MatchingService(MatchRepository matchRepository, ProjetoRepository projetoRepository,
-                           PerfilPesquisadorRepository perfilRepository, ServicoIAMock ia,
-                           DemandaService demandaService) {
+                           PerfilPesquisadorRepository perfilRepository, ServicoIA ia,
+                           DemandaService demandaService, br.edu.recife.cais.security.AuthContext authContext) {
         this.matchRepository = matchRepository;
         this.projetoRepository = projetoRepository;
         this.perfilRepository = perfilRepository;
         this.ia = ia;
         this.demandaService = demandaService;
+        this.authContext = authContext;
     }
 
-    /**
-     * Calcula score 0–100: 70% overlap de ODS (Jaccard) + 30% igualdade de área.
-     * Não considera impulsionamento — separação técnica exigida pelos requisitos.
-     */
+    /** Score independente de impulsionamento. */
     public BigDecimal calcularScore(List<String> odsDemanda, String areaDemanda,
                                     List<String> odsSolucao, String areaSolucao) {
-        int comuns = ServicoIAMock.intersecao(odsDemanda, odsSolucao).size();
-        int total = odsDemanda.size() + odsSolucao.size() - comuns;
-
-        double score = 0;
-        if (total > 0) {
-            score = 70.0 * comuns / total;
-        }
-        if (areaDemanda != null && areaSolucao != null
-                && areaDemanda.equalsIgnoreCase(areaSolucao)) {
-            score += 30;
-        }
-        return BigDecimal.valueOf(Math.min(100, score)).setScale(2, RoundingMode.HALF_UP);
+        return br.edu.recife.cais.model.ScoreCompatibilidade.calcular(odsDemanda, areaDemanda, odsSolucao, areaSolucao);
     }
 
     @Transactional
     public List<Match> gerarMatches(Long idDemanda) {
-        Demanda demanda = demandaService.buscar(idDemanda);
+        Demanda demanda = demandaService.bloquear(idDemanda);
+        exigirDonoDemanda(demanda);
+        if (demanda.getStatus() != br.edu.recife.cais.model.enums.StatusDemanda.ATIVA)
+            throw new br.edu.recife.cais.exception.ConflitoException("Demanda precisa estar ativa.");
+        List<Match> existentes = matchRepository.findByIdDemanda(idDemanda);
         List<Match> gerados = new ArrayList<>();
-
-        List<String> odsDemanda = demanda.getTagsOds();
-
-        // Demanda × projetos publicados
-        for (Projeto projeto : projetoRepository.findByStatusPublicacao(
-                br.edu.recife.cais.domain.enums.StatusPublicacao.PUBLICADO)) {
-            BigDecimal score = calcularScore(odsDemanda, demanda.getAreaConhecimento(),
-                    projeto.getTagsOds(), projeto.getAreaConhecimento());
-            if (score.doubleValue() < 40) {
-                continue;
-            }
-            boolean jaExiste = matchRepository.findByIdDemanda(idDemanda).stream()
-                    .anyMatch(m -> projeto.getId().equals(m.getIdProjeto()));
-            if (jaExiste) {
-                continue;
-            }
-            List<String> comuns = ServicoIAMock.intersecao(odsDemanda, projeto.getTagsOds());
-            String justificativa = ia.gerarJustificativaMatch(
-                    demanda.getTitulo(), demanda.getAreaConhecimento(),
-                    projeto.getTitulo(), projeto.getAreaConhecimento(), comuns);
-            gerados.add(matchRepository.save(
-                    new Match(idDemanda, projeto.getId(), null, score, justificativa)));
+        var visitante = authContext.atual();
+        for (Projeto p : projetoRepository.findByStatusPublicacao(br.edu.recife.cais.model.enums.StatusPublicacao.PUBLICADO)) {
+            PerfilPesquisador perfil = perfilRepository.findById(p.getIdPerfil()).orElse(null);
+            if (perfil != null && br.edu.recife.cais.model.dto.PerfilResposta.permite(perfil.getVisibilidadeProducao(), visitante, perfil.getIdUsuario()))
+                atualizarCandidato(demanda, p, p.getTitulo(), p.getId(), null, existentes, gerados);
         }
-
-        // Demanda × perfis
-        for (PerfilPesquisador perfil : perfilRepository.findAll()) {
-            BigDecimal score = calcularScore(odsDemanda, demanda.getAreaConhecimento(),
-                    perfil.getTagsOds(), perfil.getAreaConhecimento());
-            if (score.doubleValue() < 40) {
-                continue;
-            }
-            boolean jaExiste = matchRepository.findByIdDemanda(idDemanda).stream()
-                    .anyMatch(m -> perfil.getId().equals(m.getIdPerfil()));
-            if (jaExiste) {
-                continue;
-            }
-            List<String> comuns = ServicoIAMock.intersecao(odsDemanda, perfil.getTagsOds());
-            String justificativa = ia.gerarJustificativaMatch(
-                    demanda.getTitulo(), demanda.getAreaConhecimento(),
-                    "Perfil " + perfil.getInstituicao(), perfil.getAreaConhecimento(), comuns);
-            gerados.add(matchRepository.save(
-                    new Match(idDemanda, null, perfil.getId(), score, justificativa)));
+        for (PerfilPesquisador p : perfilRepository.findAll()) {
+            if (br.edu.recife.cais.model.dto.PerfilResposta.permite(p.getVisibilidadeProducao(), visitante, p.getIdUsuario()))
+                atualizarCandidato(demanda, p, "Perfil " + p.getInstituicao(), null, p.getId(), existentes, gerados);
         }
-
         return ranking(gerados);
+    }
+
+    private void atualizarCandidato(Demanda d, br.edu.recife.cais.interfaces.Matchable candidato, String titulo,
+            Long projeto, Long perfil, List<Match> existentes, List<Match> gerados) {
+        BigDecimal score = calcularScore(d.getTagsOds(), d.getAreaConhecimento(), candidato.getTagsOds(), candidato.getAreaConhecimento());
+        Match anterior = existentes.stream().filter(m -> java.util.Objects.equals(projeto, m.getIdProjeto())
+                && java.util.Objects.equals(perfil, m.getIdPerfil())).findFirst().orElse(null);
+        if (anterior == null && score.doubleValue() < 40) return;
+        String justificativa = ia.gerarJustificativaMatch(d.getTitulo(), d.getAreaConhecimento(), titulo,
+                candidato.getAreaConhecimento(), br.edu.recife.cais.model.ScoreCompatibilidade.intersecao(d.getTagsOds(), candidato.getTagsOds()));
+        if (anterior == null) anterior = new Match(d.getId(), projeto, perfil, score, justificativa);
+        else anterior.atualizar(score, justificativa);
+        Match salvo = matchRepository.save(anterior);
+        if (score.doubleValue() >= 40) gerados.add(salvo);
+    }
+
+    public Long donoDemanda(Match match) { return demandaService.buscar(match.getIdDemanda()).getIdUsuario(); }
+
+    public Long donoCandidato(Match match) {
+        Long idPerfil = match.getIdPerfil();
+        if (idPerfil == null) idPerfil = projetoRepository.findById(match.getIdProjeto())
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Projeto nao encontrado.")).getIdPerfil();
+        return perfilRepository.findById(idPerfil).orElseThrow(() -> new RecursoNaoEncontradoException("Perfil nao encontrado.")).getIdUsuario();
+    }
+
+    private void exigirDonoDemanda(Demanda d) {
+        if (!d.getIdUsuario().equals(authContext.idAtual()))
+            throw new br.edu.recife.cais.exception.AcessoNegadoException("Apenas o dono da demanda pode acessar o ranking.");
+    }
+
+    private boolean candidatoVisivel(Match m) {
+        var visitante = authContext.atual();
+        Projeto p = m.getIdProjeto() == null ? null : projetoRepository.findById(m.getIdProjeto()).orElse(null);
+        if (m.getIdProjeto() != null && (p == null || p.getStatusPublicacao() != br.edu.recife.cais.model.enums.StatusPublicacao.PUBLICADO)) return false;
+        Long id = p == null ? m.getIdPerfil() : p.getIdPerfil();
+        return perfilRepository.findById(id).map(pf -> br.edu.recife.cais.model.dto.PerfilResposta.permite(
+                pf.getVisibilidadeProducao(), visitante, pf.getIdUsuario())).orElse(false);
     }
 
     /** Ranking por score decrescente — quicksort (Estrutura de Dados). */
@@ -123,11 +118,17 @@ public class MatchingService {
     }
 
     public List<Match> porDemanda(Long idDemanda) {
-        return ranking(matchRepository.findByIdDemanda(idDemanda));
+        exigirDonoDemanda(demandaService.buscar(idDemanda));
+        return ranking(matchRepository.findByIdDemanda(idDemanda).stream()
+                .filter(m -> m.getScoreCompatibilidade().doubleValue() >= 40 && candidatoVisivel(m)).toList());
     }
 
     public Match buscar(Long id) {
-        return matchRepository.findById(id)
+        Match m = matchRepository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Match nao encontrado: " + id));
+        Long atual = authContext.idAtual();
+        if (!donoDemanda(m).equals(atual) && !donoCandidato(m).equals(atual))
+            throw new br.edu.recife.cais.exception.AcessoNegadoException("Match restrito as partes.");
+        return m;
     }
 }

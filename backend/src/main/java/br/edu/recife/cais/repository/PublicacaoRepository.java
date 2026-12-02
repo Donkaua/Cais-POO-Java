@@ -1,8 +1,8 @@
 package br.edu.recife.cais.repository;
 
-import br.edu.recife.cais.domain.Publicacao;
-import br.edu.recife.cais.domain.enums.StatusModeracao;
-import br.edu.recife.cais.domain.enums.TipoConteudo;
+import br.edu.recife.cais.model.Publicacao;
+import br.edu.recife.cais.model.enums.StatusModeracao;
+import br.edu.recife.cais.model.enums.TipoConteudo;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;

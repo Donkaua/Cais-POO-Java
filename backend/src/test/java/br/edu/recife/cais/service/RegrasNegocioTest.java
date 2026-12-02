@@ -1,10 +1,10 @@
 package br.edu.recife.cais.service;
 
-import br.edu.recife.cais.domain.Publicacao;
-import br.edu.recife.cais.domain.enums.StatusModeracao;
-import br.edu.recife.cais.domain.enums.TipoConta;
-import br.edu.recife.cais.domain.enums.TipoConteudo;
-import br.edu.recife.cais.domain.enums.TipoDemanda;
+import br.edu.recife.cais.model.Publicacao;
+import br.edu.recife.cais.model.enums.StatusModeracao;
+import br.edu.recife.cais.model.enums.TipoConta;
+import br.edu.recife.cais.model.enums.TipoConteudo;
+import br.edu.recife.cais.model.enums.TipoDemanda;
 import br.edu.recife.cais.exception.AcessoNegadoException;
 import br.edu.recife.cais.exception.RegraNegocioException;
 import br.edu.recife.cais.repository.PublicacaoRepository;
@@ -51,7 +51,7 @@ class RegrasNegocioTest {
     void setUp() {
         publicacaoService = new PublicacaoService(publicacaoRepository, ia, authContext);
         demandaService = new DemandaService(demandaRepository, ia, authContext);
-        contratacaoService = new ContratacaoService(contratacaoRepository, null, authContext);
+        contratacaoService = new ContratacaoService(contratacaoRepository, null, authContext, contatoRepository);
         kpiService = new KpiService(kpiRepository, matchRepository, contatoRepository,
                 projetoRepository, demandaRepository, usuarioRepository, authContext);
         monetizacaoService = new MonetizacaoService(planoRepository, impulsionamentoRepository,
@@ -92,7 +92,6 @@ class RegrasNegocioTest {
 
     @Test
     void conteudoComSpamDeveSerSinalizadoParaRevisao() {
-        PublicacaoService.FILA_MODERACAO.limpar();
         when(authContext.atual()).thenReturn(
                 new AuthContext.UsuarioAtual(1010L, "e@empresa.br", TipoConta.EMPRESA));
         when(publicacaoRepository.save(any())).thenAnswer(inv -> {
@@ -104,9 +103,6 @@ class RegrasNegocioTest {
         Publicacao p = publicacaoService.publicar(TipoConteudo.VAGA,
                 "Ganhe dinheiro rapido", "Clique aqui e ganhe dinheiro agora");
         assertEquals(StatusModeracao.SINALIZADO, p.getStatusModeracao());
-        assertFalse(PublicacaoService.FILA_MODERACAO.estaVazia());
-        assertEquals(77L, PublicacaoService.FILA_MODERACAO.consultarInicio());
-        PublicacaoService.FILA_MODERACAO.limpar();
     }
 
     // ----- Estória 5: demanda exige papel e campos -----
@@ -146,7 +142,7 @@ class RegrasNegocioTest {
                 new AuthContext.UsuarioAtual(1000L, "a@ufpe.br", TipoConta.PESQUISADOR));
 
         assertThrows(AcessoNegadoException.class,
-                () -> contratacaoService.abrir(1L, br.edu.recife.cais.domain.enums.TipoOportunidade.VAGA));
+                () -> contratacaoService.abrir(1L, br.edu.recife.cais.model.enums.TipoOportunidade.VAGA));
     }
 
     @Test
@@ -157,11 +153,11 @@ class RegrasNegocioTest {
 
         // MatchingService real com mock de repository
         var matching = new MatchingService(matchRepository, projetoRepository,
-                perfilRepository, ia, demandaService);
-        var svc = new ContratacaoService(contratacaoRepository, matching, authContext);
+                perfilRepository, ia, demandaService, authContext);
+        var svc = new ContratacaoService(contratacaoRepository, matching, authContext, contatoRepository);
 
         assertThrows(br.edu.recife.cais.exception.RecursoNaoEncontradoException.class,
-                () -> svc.abrir(999L, br.edu.recife.cais.domain.enums.TipoOportunidade.PILOTO));
+                () -> svc.abrir(999L, br.edu.recife.cais.model.enums.TipoOportunidade.PILOTO));
     }
 
     // ----- Estória 9: KPI restrito a perfis autorizados -----

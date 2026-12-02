@@ -1,7 +1,7 @@
 package br.edu.recife.cais.service;
 
-import br.edu.recife.cais.domain.Kpi;
-import br.edu.recife.cais.domain.enums.TipoConta;
+import br.edu.recife.cais.model.Kpi;
+import br.edu.recife.cais.model.enums.TipoConta;
 import br.edu.recife.cais.exception.AcessoNegadoException;
 import br.edu.recife.cais.repository.ContatoRepository;
 import br.edu.recife.cais.repository.DemandaRepository;
@@ -49,7 +49,8 @@ public class KpiService {
 
     private void exigirAcesso() {
         TipoConta tipo = authContext.tipoContaAtual();
-        if (tipo != TipoConta.ADMIN && tipo != TipoConta.INSTITUICAO) {
+        if (tipo != TipoConta.ADMIN && (tipo != TipoConta.INSTITUICAO
+                || !usuarioRepository.findById(authContext.idAtual()).map(br.edu.recife.cais.model.Usuario::isVerificado).orElse(false))) {
             throw new AcessoNegadoException(
                     "Dashboard de KPIs restrito a perfis ADMIN e INSTITUICAO.");
         }
@@ -63,11 +64,12 @@ public class KpiService {
 
         upsert("MATCHES_GERADOS", BigDecimal.valueOf(matchRepository.count()), hoje, "GERAL");
         upsert("CONTATOS_SOLICITADOS", BigDecimal.valueOf(contatoRepository.count()), hoje, "GERAL");
-        upsert("PROJETOS_ATIVOS", BigDecimal.valueOf(projetoRepository.count()), hoje, "PESQUISADOR");
-        upsert("DEMANDAS_ATIVAS", BigDecimal.valueOf(demandaRepository.count()), hoje, "EMPRESA");
+        upsert("PROJETOS_ATIVOS", BigDecimal.valueOf(projetoRepository.findByStatusPublicacao(br.edu.recife.cais.model.enums.StatusPublicacao.PUBLICADO).size()), hoje, "PESQUISADOR");
+        upsert("DEMANDAS_ATIVAS", BigDecimal.valueOf(demandaRepository.findByStatus(br.edu.recife.cais.model.enums.StatusDemanda.ATIVA).size()), hoje, "EMPRESA");
         upsert("USUARIOS_TOTAIS", BigDecimal.valueOf(usuarioRepository.count()), hoje, "GERAL");
 
-        long contatos = contatoRepository.count();
+        long contatos = contatoRepository.findAll().stream().map(br.edu.recife.cais.model.Contato::getIdMatch)
+                .filter(java.util.Objects::nonNull).distinct().count();
         long matches = matchRepository.count();
         BigDecimal taxa = matches == 0
                 ? BigDecimal.ZERO

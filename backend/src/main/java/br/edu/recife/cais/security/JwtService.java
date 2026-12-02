@@ -1,6 +1,6 @@
 package br.edu.recife.cais.security;
 
-import br.edu.recife.cais.domain.enums.TipoConta;
+import br.edu.recife.cais.model.enums.TipoConta;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;

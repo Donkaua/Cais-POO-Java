@@ -109,6 +109,21 @@ public class GlobalExceptionHandler {
                 .body(ApiError.de(400, "Bad Request", "Corpo da requisicao invalido ou mal formatado."));
     }
 
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ApiError> argumentoInvalido(IllegalArgumentException e) {
+        return ResponseEntity.badRequest().body(ApiError.de(400, "Bad Request", e.getMessage()));
+    }
+
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public ResponseEntity<ApiError> integridade(org.springframework.dao.DataIntegrityViolationException e) {
+        return ResponseEntity.status(409).body(ApiError.de(409, "Conflict", "Operacao conflita com registros ou restricoes do banco."));
+    }
+
+    @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiError> metodoInvalido(org.springframework.web.HttpRequestMethodNotSupportedException e) {
+        return ResponseEntity.status(405).body(ApiError.de(405, "Method Not Allowed", "Metodo HTTP nao permitido."));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> interno(Exception e) {
         log.error("Erro nao tratado na API", e);

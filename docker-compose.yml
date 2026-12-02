@@ -7,7 +7,7 @@ services:
       MSSQL_SA_PASSWORD: "${DB_PASSWORD:-Ca1s!Hub2026}"
       MSSQL_PID: Developer
     ports:
-      - "1433:1433"
+      - "127.0.0.1:1433:1433"
     volumes:
       - cais-sqlserver-data:/var/opt/mssql
     healthcheck:
@@ -16,6 +16,20 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+
+  sqlserver-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      MSSQL_SA_PASSWORD: "${DB_PASSWORD:-Ca1s!Hub2026}"
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - >-
+        /opt/mssql-tools18/bin/sqlcmd -S sqlserver -U sa -P "$$MSSQL_SA_PASSWORD" -C -b
+        -Q "IF DB_ID(N'cais') IS NULL CREATE DATABASE cais;"
+    restart: "no"
 
 volumes:
   cais-sqlserver-data:

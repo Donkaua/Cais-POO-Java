@@ -1,6 +1,6 @@
 package br.edu.recife.cais.security;
 
-import br.edu.recife.cais.domain.Usuario;
+import br.edu.recife.cais.model.Usuario;
 import br.edu.recife.cais.repository.UsuarioRepository;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.User;

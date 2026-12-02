@@ -65,3 +65,6 @@ erDiagram
 4. `NDA.id_contato` UNIQUE — no máximo um NDA por contato.
 5. `KPI` UNIQUE (tipo, período, segmento) — upsert de indicadores.
 6. Score de match entre 0 e 100 (CHECK); impulsionamento é entidade separada (**separação técnica** entre matching e publicidade paga).
+
+
+**Revisão V4:** um match se relaciona a exatamente um candidato (projeto OU perfil). O NDA mantém a relação 1:1 com contato e registra o aceite de cada participante separadamente.

@@ -13,10 +13,11 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
-    baseline-on-migrate: true
+    baseline-on-migrate: false
 
 server:
   port: 8080
+  address: ${SERVER_ADDRESS:127.0.0.1}
 
 springdoc:
   swagger-ui:
@@ -24,7 +25,7 @@ springdoc:
 
 app:
   jwt:
-    secret: ${JWT_SECRET:cA1sHUbS3cr3tK3yF0rJwtT0k3nS1gn1ng2026!!}
+    secret: ${JWT_SECRET:${random.uuid}${random.uuid}}
     expiration-ms: 86400000
 
 logging:

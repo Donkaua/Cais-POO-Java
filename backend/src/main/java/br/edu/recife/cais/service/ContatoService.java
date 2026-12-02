@@ -1,9 +1,9 @@
 package br.edu.recife.cais.service;
 
-import br.edu.recife.cais.domain.Contato;
-import br.edu.recife.cais.domain.Nda;
-import br.edu.recife.cais.domain.Projeto;
-import br.edu.recife.cais.domain.enums.StatusNda;
+import br.edu.recife.cais.model.Contato;
+import br.edu.recife.cais.model.Nda;
+import br.edu.recife.cais.model.Projeto;
+import br.edu.recife.cais.model.enums.StatusNda;
 import br.edu.recife.cais.exception.AcessoNegadoException;
 import br.edu.recife.cais.exception.RecursoNaoEncontradoException;
 import br.edu.recife.cais.exception.RegraNegocioException;
@@ -28,15 +28,20 @@ public class ContatoService {
     private final ProjetoService projetoService;
     private final PerfilPesquisadorRepository perfilRepository;
     private final AuthContext authContext;
+    private final MatchingService matchingService;
+    private final br.edu.recife.cais.repository.UsuarioRepository usuarioRepository;
 
     public ContatoService(ContatoRepository contatoRepository, NdaRepository ndaRepository,
                           ProjetoService projetoService,
-                          PerfilPesquisadorRepository perfilRepository, AuthContext authContext) {
+                          PerfilPesquisadorRepository perfilRepository, AuthContext authContext, MatchingService matchingService,
+                          br.edu.recife.cais.repository.UsuarioRepository usuarioRepository) {
         this.contatoRepository = contatoRepository;
         this.ndaRepository = ndaRepository;
         this.projetoService = projetoService;
         this.perfilRepository = perfilRepository;
         this.authContext = authContext;
+        this.matchingService = matchingService;
+        this.usuarioRepository = usuarioRepository;
     }
 
     @Transactional
@@ -48,10 +53,18 @@ public class ContatoService {
         if (idOrigem.equals(idDestino)) {
             throw new RegraNegocioException("Nao e possivel contatar a si mesmo.");
         }
+        if (!usuarioRepository.existsById(idDestino)) throw new RecursoNaoEncontradoException("Destino inexistente.");
+        if (idMatch != null) {
+            var match = matchingService.buscar(idMatch);
+            Long a = matchingService.donoDemanda(match), b = matchingService.donoCandidato(match);
+            if (!((a.equals(idOrigem) && b.equals(idDestino)) || (b.equals(idOrigem) && a.equals(idDestino))))
+                throw new AcessoNegadoException("Contato deve envolver as partes do match.");
+            if (match.getIdProjeto() != null) exigeNda = true;
+        }
         Contato contato = new Contato(idOrigem, idDestino, idMatch);
         if (exigeNda) {
             contato.setStatusNda(StatusNda.PENDENTE);
-            contato.setStatusContato(br.edu.recife.cais.domain.enums.StatusContato.BLOQUEADO);
+            contato.setStatusContato(br.edu.recife.cais.model.enums.StatusContato.BLOQUEADO);
             Contato salvo = contatoRepository.save(contato);
             ndaRepository.save(new Nda(salvo.getId()));
             return salvo;
@@ -66,13 +79,15 @@ public class ContatoService {
                 && !contato.getIdDestino().equals(authContext.idAtual())) {
             throw new AcessoNegadoException("Apenas as partes do contato podem assinar o NDA.");
         }
-        Nda nda = ndaRepository.findByIdContato(idContato)
+        Nda nda = ndaRepository.bloquearPorContato(idContato)
                 .orElseThrow(() -> new RecursoNaoEncontradoException(
                         "NDA nao encontrado para este contato."));
-        nda.assinar();
-        contato.setStatusNda(StatusNda.ASSINADO);
-        contato.setStatusContato(br.edu.recife.cais.domain.enums.StatusContato.EM_ANDAMENTO);
-        contatoRepository.save(contato);
+        nda.assinar(contato.getIdOrigem().equals(authContext.idAtual()));
+        if (nda.getStatus() == StatusNda.ASSINADO) {
+            contato.setStatusNda(StatusNda.ASSINADO);
+            contato.setStatusContato(br.edu.recife.cais.model.enums.StatusContato.EM_ANDAMENTO);
+            contatoRepository.save(contato);
+        }
         return ndaRepository.save(nda);
     }
 
@@ -80,36 +95,31 @@ public class ContatoService {
      * Libera detalhes técnicos do projeto somente se existir
      * contato com NDA ASSINADO entre o visitante e o dono do projeto.
      */
-    public Projeto detalhesComNda(Long idProjeto) {
-        Projeto projeto = projetoService.buscar(idProjeto);
-        Long idVisitante = authContext.idAtual();
-
-        var perfilDono = perfilRepository.findById(projeto.getIdPerfil())
-                .orElseThrow(() -> new RecursoNaoEncontradoException(
-                        "Perfil dono do projeto nao encontrado."));
-        Long idDono = perfilDono.getIdUsuario();
-
-        boolean ndaAssinado = idVisitante.equals(idDono)
-                || contatoRepository.findAll().stream()
-                        .anyMatch(c -> c.getStatusNda() == StatusNda.ASSINADO
-                                && ((c.getIdOrigem().equals(idVisitante)
-                                     && c.getIdDestino().equals(idDono))
-                                    || (c.getIdOrigem().equals(idDono)
-                                        && c.getIdDestino().equals(idVisitante))));
-
-        return projetoService.detalhesProtegidos(idProjeto, ndaAssinado);
+    public br.edu.recife.cais.model.dto.ProjetoResposta detalhesComNda(Long idProjeto) {
+        Projeto projeto = projetoService.consultar(idProjeto);
+        Long visitante = authContext.idAtual();
+        Long dono = projetoService.dono(projeto);
+        boolean autorizado = visitante.equals(dono) || contatoRepository.findAll().stream()
+                .filter(c -> c.getIdMatch() != null && c.getStatusNda() == StatusNda.ASSINADO
+                    && ((c.getIdOrigem().equals(visitante) && c.getIdDestino().equals(dono))
+                        || (c.getIdDestino().equals(visitante) && c.getIdOrigem().equals(dono))))
+                .anyMatch(c -> idProjeto.equals(matchingService.buscar(c.getIdMatch()).getIdProjeto())
+                        && ndaRepository.findByIdContato(c.getId()).map(n -> n.getStatus() == StatusNda.ASSINADO).orElse(false));
+        if (!autorizado) throw new AcessoNegadoException("Detalhes exigem NDA assinado pelas duas partes do projeto.");
+        return br.edu.recife.cais.model.dto.ProjetoResposta.de(projeto, true);
     }
 
     public Contato buscar(Long id) {
-        return contatoRepository.findById(id)
-                .orElseThrow(() -> new RecursoNaoEncontradoException(
-                        "Contato nao encontrado: " + id));
+        Contato c = contatoRepository.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Contato nao encontrado: " + id));
+        Long atual = authContext.idAtual();
+        if (!c.getIdOrigem().equals(atual) && !c.getIdDestino().equals(atual))
+            throw new AcessoNegadoException("Contato restrito as partes.");
+        return c;
     }
 
     public Nda buscarNda(Long idContato) {
-        return ndaRepository.findByIdContato(idContato)
-                .orElseThrow(() -> new RecursoNaoEncontradoException(
-                        "NDA nao encontrado para o contato " + idContato));
+        buscar(idContato);
+        return ndaRepository.findByIdContato(idContato).orElseThrow(() -> new RecursoNaoEncontradoException("NDA nao encontrado."));
     }
 
     public List<Contato> doUsuario(Long idUsuario) {

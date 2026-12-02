@@ -1,6 +1,6 @@
 package br.edu.recife.cais.service.ia;
 
-import br.edu.recife.cais.domain.interfaces.ServicoIA;
+import br.edu.recife.cais.interfaces.ServicoIA;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -16,10 +16,6 @@ import java.util.Set;
  */
 @Service
 public class ServicoIAMock implements ServicoIA {
-
-    private static final List<String> ODS_CONHECIDAS = List.of(
-            "ODS-01", "ODS-03", "ODS-04", "ODS-06", "ODS-08",
-            "ODS-09", "ODS-10", "ODS-11", "ODS-13", "ODS-17");
 
     private static final String[] SPAM_PALAVRAS = {
             "ganhe dinheiro", "clique aqui", "prêmio", "gratis", "urgente compre"

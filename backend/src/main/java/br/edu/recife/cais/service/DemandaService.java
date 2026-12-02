@@ -1,15 +1,15 @@
 package br.edu.recife.cais.service;
 
-import br.edu.recife.cais.domain.Demanda;
-import br.edu.recife.cais.domain.enums.StatusDemanda;
-import br.edu.recife.cais.domain.enums.TipoConta;
-import br.edu.recife.cais.domain.enums.TipoDemanda;
+import br.edu.recife.cais.model.Demanda;
+import br.edu.recife.cais.model.enums.StatusDemanda;
+import br.edu.recife.cais.model.enums.TipoConta;
+import br.edu.recife.cais.model.enums.TipoDemanda;
 import br.edu.recife.cais.exception.AcessoNegadoException;
 import br.edu.recife.cais.exception.RecursoNaoEncontradoException;
 import br.edu.recife.cais.exception.RegraNegocioException;
 import br.edu.recife.cais.repository.DemandaRepository;
 import br.edu.recife.cais.security.AuthContext;
-import br.edu.recife.cais.service.ia.ServicoIAMock;
+import br.edu.recife.cais.interfaces.ServicoIA;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,10 +24,10 @@ import java.util.Set;
 public class DemandaService {
 
     private final DemandaRepository demandaRepository;
-    private final ServicoIAMock ia;
+    private final ServicoIA ia;
     private final AuthContext authContext;
 
-    public DemandaService(DemandaRepository demandaRepository, ServicoIAMock ia,
+    public DemandaService(DemandaRepository demandaRepository, ServicoIA ia,
                           AuthContext authContext) {
         this.demandaRepository = demandaRepository;
         this.ia = ia;
@@ -71,10 +71,19 @@ public class DemandaService {
         return demandaRepository.save(demanda);
     }
 
+    @Transactional
+    public Demanda bloquear(Long id) {
+        return demandaRepository.bloquearPorId(id).orElseThrow(() -> new RecursoNaoEncontradoException("Demanda nao encontrada: " + id));
+    }
+
     public Demanda buscar(Long id) {
         return demandaRepository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException(
                         "Demanda nao encontrada: " + id));
+    }
+
+    public List<Demanda> porStatus(StatusDemanda status) {
+        return demandaRepository.findByStatus(status == null ? StatusDemanda.ATIVA : status);
     }
 
     public List<Demanda> ativas() {

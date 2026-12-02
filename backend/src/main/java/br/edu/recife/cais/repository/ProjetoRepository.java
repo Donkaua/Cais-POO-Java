@@ -1,7 +1,7 @@
 package br.edu.recife.cais.repository;
 
-import br.edu.recife.cais.domain.Projeto;
-import br.edu.recife.cais.domain.enums.StatusPublicacao;
+import br.edu.recife.cais.model.Projeto;
+import br.edu.recife.cais.model.enums.StatusPublicacao;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;

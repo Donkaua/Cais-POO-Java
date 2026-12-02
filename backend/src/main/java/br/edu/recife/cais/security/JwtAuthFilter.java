@@ -19,9 +19,11 @@ import java.util.List;
 public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
+    private final br.edu.recife.cais.repository.UsuarioRepository usuarioRepository;
 
-    public JwtAuthFilter(JwtService jwtService) {
+    public JwtAuthFilter(JwtService jwtService, br.edu.recife.cais.repository.UsuarioRepository usuarioRepository) {
         this.jwtService = jwtService;
+        this.usuarioRepository = usuarioRepository;
     }
 
     @Override
@@ -34,19 +36,19 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
             String token = header.substring(7);
             if (jwtService.tokenValido(token)) {
-                Claims claims = jwtService.extrairClaims(token);
-                Long idUsuario = Long.valueOf(claims.getSubject());
-                String email = claims.get("email", String.class);
-                String tipoConta = claims.get("tipo_conta", String.class);
-
-                var authentication = new UsernamePasswordAuthenticationToken(
-                        email,
-                        null,
-                        List.of(new SimpleGrantedAuthority("ROLE_" + tipoConta),
-                                new SimpleGrantedAuthority("USER_ID_" + idUsuario))
-                );
-                authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                SecurityContextHolder.getContext().setAuthentication(authentication);
+                try {
+                    Claims claims = jwtService.extrairClaims(token);
+                    Long idUsuario = Long.valueOf(claims.getSubject());
+                    usuarioRepository.findById(idUsuario).ifPresent(usuario -> {
+                        var authentication = new UsernamePasswordAuthenticationToken(usuario.getEmail(), null,
+                                List.of(new SimpleGrantedAuthority("ROLE_" + usuario.getTipoConta().name()),
+                                        new SimpleGrantedAuthority("USER_ID_" + idUsuario)));
+                        authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                        SecurityContextHolder.getContext().setAuthentication(authentication);
+                    });
+                } catch (io.jsonwebtoken.JwtException | IllegalArgumentException ex) {
+                    SecurityContextHolder.clearContext();
+                }
             }
         }
 

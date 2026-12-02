@@ -1,6 +1,6 @@
 package br.edu.recife.cais.repository;
 
-import br.edu.recife.cais.domain.LogModeracao;
+import br.edu.recife.cais.model.LogModeracao;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;

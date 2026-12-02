@@ -86,66 +86,36 @@ CaisHUB/
             de análise diária aplicadas ao projeto.
 ```
 
-### Estrutura proposta (código — a implementar)
+### Estrutura atual do ZIP (backend acadêmico)
 
-Estrutura prevista pela stack definida em *Frameworks e Diagrama de Classes*, seguindo o padrão de um backend Spring Boot + frontend React:
+Estrutura do backend Java e arquivos de banco de dados entregues nesta versão:
 
 ```
 CaisHUB/
 │
 ├── README.md
-├── docker-compose.yml                 # 🔧 orquestra backend, banco e frontend
+├── docker-compose.yml                 # 🔧 inicia SQL Server e cria o banco cais
 ├── .env.example                       # 🔧 variáveis de ambiente (JWT, LLM API key…)
 │
-├── docs/                              # 📚 documentação do projeto
-│   ├── requisitos/
-│   │   ├── Levantamento_de_Requisitos_CaisV3-1.pdf
-│   │   └── ...
-│   ├── arquitetura/
-│   │   └── Frameworks e Diagrama de Classes - Cais.pdf
-│   ├── feedback/
-│   │   └── Feedback_Cais_Atributos_Qualidade.docx
-│   └── atividades/
-│       └── 2ª Atividade_Ferramenta_Analise_Diaria.pdf
-│
-├── backend/                           # ☕ Spring Boot (Java 17+)
-│   ├── pom.xml                        # Maven · springdoc · Bean Validation
-│   └── src/
-│       ├── main/java/br/edu/recife/cais/
-│       │   ├── CaisApplication.java
-│       │   ├── config/                # Security, JWT, OpenAPI, CORS
-│       │   ├── domain/                # entidades: Usuario, PerfilPesquisador,
-│       │   │   ├── enum/              #   Projeto, Demanda, Match, Publicacao…
-│       │   │   └── interface/         # Matchable, ServicoIA, MotorDeMatching
-│       │   ├── repository/            # Spring Data JPA + Hibernate
-│       │   ├── service/               # regras de negócio, matching, IA
-│       │   ├── web/                   # controllers REST + DTOs
-│       │   └── security/              # Spring Security + JWT
-│       ├── main/resources/
-│       │   ├── application.yml
-│       │   └── db/migration/          # Flyway/Liquibase (DDL PostgreSQL)
-│       └── test/java/                 # JUnit 5 + Mockito
-│
-├── frontend/                          # ⚛️ React + TypeScript + Tailwind CSS
-│   ├── package.json
-│   └── src/
-│       ├── components/                # Cards do feed, filtros, badges…
-│       ├── pages/                     # Landing, Dashboard, Perfil, Projeto,
-│       │                              #   Feed, Busca, Matches
-│       ├── services/                  # cliente HTTP da API
-│       ├── hooks/
-│       └── types/
-│
-└── ai-service/                        # 🤖 camada de IA (Spring AI / HTTP client)
-    ├── src/
-    │   ├── traducao/                  # resumo acadêmico → linguagem de mercado
-    │   ├── categorizacao/             # ODS + área do conhecimento
-    │   ├── matching/                  # justificativa do score
-    │   └── moderacao/                 # moderação assistida
-    └── ...
+├── docs/database/                     # DER, modelo lógico, dicionário, SQL
+└── backend/
+    ├── pom.xml
+    └── src/
+        ├── main/java/br/edu/recife/cais/
+        │   ├── config/                # Segurança e Swagger
+        │   ├── model/                 # entidades, enums e DTOs
+        │   ├── interfaces/            # Matchable e ServicoIA
+        │   ├── controller/            # endpoints REST
+        │   ├── repository/            # acesso aos dados
+        │   ├── service/               # regras de negócio e IA simulada
+        │   ├── exception/             # tratamento HTTP
+        │   ├── security/              # autenticação JWT
+        │   └── structures/            # código legado de apoio Java
+        ├── main/resources/db/migration/ # Flyway V1–V4 / SQL Server
+        └── test/java/                 # JUnit + Mockito
 ```
 
-> ⚠️ A segunda árvore é **uma proposta de organização**, não um estado existente — o código ainda não foi iniciado. Documentos reais estão na raiz (primeira árvore).
+> A primeira árvore acima é uma referência aos documentos de planejamento, não uma lista de arquivos contidos neste ZIP. O frontend é uma etapa à parte; este pacote contém a API e o banco.
 
 ---
 
@@ -154,19 +124,23 @@ CaisHUB/
 | Camada | Tecnologias |
 |--------|-------------|
 | **Backend** | Spring Boot (Java 17+), Spring Data JPA + Hibernate, Spring Security + JWT, springdoc-openapi (Swagger), Bean Validation |
-| **Banco de dados** | PostgreSQL (suporte a *arrays/tags* como `ods_atuacao`) |
-| **Frontend** | React + TypeScript, Tailwind CSS (responsivo) |
-| **IA** | Spring AI (ou HTTP client) consumindo LLM API — tradução, categorização, justificativa de match e moderação |
+| **Banco de dados** | SQL Server 2022, T-SQL, Flyway e JDBC |
+| **Frontend (planejado, fora deste ZIP)** | React + TypeScript, Tailwind CSS |
+| **IA** | Implementação simulada `ServicoIAMock` por heurísticas, sem integração externa |
 | **Infra e qualidade** | Maven, JUnit 5 + Mockito, Docker |
 
 ---
+
+### Justificativa da escolha do SGBD
+
+O SQL Server foi adotado por exigência explícita da entrega de POO do Ciclo 3, que prevalece sobre o PostgreSQL previsto nos documentos iniciais. É um SGBD relacional apropriado para preservar integridade entre usuário, perfil, projeto, demanda e match por meio de PKs, FKs, CHECKs, UNIQUE e transações. O T-SQL oferece funções, procedures, triggers e índices pedidos em Banco de Dados Aplicado. A edição Developer do SQL Server 2022 permite uso de desenvolvimento e testes no laboratório sem licença de produção; Docker padroniza a instalação, JDBC integra o Java e Flyway versiona os scripts para reproduzir o modelo físico. O custo de recursos do container e a dependência do Docker são limitações, por isso a execução deve ser ensaiada no laboratório. A escolha não pressupõe licenciamento de produção nem benchmarks comparativos.
 
 ## 🗄️ Modelo de dados (resumo)
 
 Entidades principais do MVP — detalhadas em `Levantamento_de_Requisitos_CaisV3-1.pdf`, seção 4:
 
 ```
-USUARIO ──1:N──▶ PERFIL_PESQUISADOR ──1:N──▶ PROJETO
+USUARIO ──1:0..1──▶ PERFIL_PESQUISADOR ──1:N──▶ PROJETO
    │                    │                       │
    │                    └───────┬───────────────┘
    │                       implements Matchable
@@ -179,9 +153,9 @@ USUARIO ──1:N──▶ PERFIL_PESQUISADOR ──1:N──▶ PROJETO
 #                            PlanoAssinatura, Impulsionamento, LogModeracao, Kpi
 ```
 
-**Enums centrais:** `TipoConta` (PESQUISADOR, EMPRESA, GOVERNO, INSTITUICAO), `StatusPublicacao`, `TipoConteudo`, `StatusModeracao`, `TipoDemanda`, `StatusDemanda`.
+**Enums centrais:** `TipoConta` (PESQUISADOR, EMPRESA, GOVERNO, INSTITUICAO, ADMIN), `StatusPublicacao`, `TipoConteudo`, `StatusModeracao`, `TipoDemanda`, `StatusDemanda`.
 
-**Contrato-chave:** a interface `Matchable` (`getTagsOds()`, `getAreaConhecimento()`) é implementada por `Projeto` e `PerfilPesquisador`, permitindo que o motor de matching compare demandas a soluções de forma uniforme.
+**Contrato-chave:** a interface `Matchable` (`getTagsOds()`, `getAreaConhecimento()`) é implementada por `Projeto`, `Demanda` e `PerfilPesquisador`, permitindo que o motor de matching compare demandas a soluções de forma uniforme.
 
 ---
 
@@ -232,24 +206,27 @@ Volume de conexões e pedidos de contato · projetos/perfis/demandas ativos · t
 - Java 17+, Maven 3.9+
 - Docker (SQL Server 2022)
 
-```bash
-# 1. subir o SQL Server
+```powershell
+# Na raiz, inicializar o banco (aguardar o init finalizar com código 0)
 docker compose up -d
+docker compose logs sqlserver-init
+docker compose ps -a
 
-# 2. backend (Spring Boot) — http://localhost:8080
-#    (o Flyway cria as tabelas, seeds e automações automaticamente)
-cd backend && mvn spring-boot:run
-
-# 3. documentação Swagger
-open http://localhost:8080/swagger-ui.html
-
-# 4. testes (37 testes: estruturas de dados + regras de negócio)
-cd backend && mvn test
+# Backend em outro terminal, depois do init finalizar
+cd backend
+mvn clean test
+mvn spring-boot:run
 ```
 
-**Variáveis de ambiente (opcionais — ver `.env.example`):** `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`.
+Swagger: http://localhost:8080/swagger-ui.html. Use `/api/auth/login`, copie o token e clique em Authorize (Bearer JWT). O Flyway aplica V1–V4 e o Hibernate valida as tabelas.
 
-**Login de exemplo (senha `senha123`):** `ana@ufpe.br` (PESQUISADOR), `bruno@empresa.br` (EMPRESA), `carla@recife.gov` (GOVERNO), `fabio@cais.org` (ADMIN).
+**Ambiente local:** Java 17+, Maven, Docker. SQL Server e API escutam apenas no loopback do host por padrão. A senha de demonstração do banco é apenas para o laboratório. Se alterar `DB_PASSWORD`, defina a mesma variável no terminal antes de executar Compose e Maven (o Java não carrega `.env` automaticamente). `JWT_SECRET` é opcional para estudo: se ausente, uma chave aleatória é gerada ao iniciar, invalidando tokens anteriores. Para produção configure segredo persistente, credenciais próprias, TLS e remova os usuários de demonstração.
+
+**Login de exemplo (senha `senha123`):** `ana@ufpe.br` (PESQUISADOR), `bruno@empresa.br` (EMPRESA), `carla@recife.gov` (GOVERNO), `fabio@cais.org` (ADMIN). Nunca exponha este ambiente de demonstração publicamente.
+
+**Atenção:** V4 preserva os registros e exige dados sem matches duplicados/ambíguos. NDAs assinados antigos retornam a PENDENTE pois não comprovam duas assinaturas. Faça backup antes de migrar um banco existente. Não use `docker compose down -v` se precisar manter dados.
+
+**Alterações da revisão:** `PUT /api/perfis/{id}` atualiza dados e ODS; `PUT /api/projetos/{id}` atualiza título, resumo, área e ODS; `PUT /api/projetos/{id}/detalhes` cadastra detalhes; a leitura desses detalhes exige dono ou NDA bilateral associado ao projeto. Moderação exclusiva de ADMIN; KPIs para ADMIN e instituições verificadas; os demais dados privados exigem autenticação e vínculo. A fila de moderação é consultada no banco, e o projeto em C de Estrutura de Dados é separado.
 
 ### Principais endpoints
 
@@ -295,3 +272,6 @@ cd backend && mvn test
 CST em Análise e Desenvolvimento de Sistemas
 
 *Cliente institucional em estudo: Porto Digital e Prefeitura do Recife (origem do projeto e âncora do Dashboard de Impacto).*
+
+### Verificação antes da apresentação
+Execute `mvn clean test` e, após iniciar a API, rode `docs/database/verificacao-v4.sql` no SQL Server. O script foi preparado para conferir score, integridade, trigger e procedure; as operações de teste usam rollback. Consulte `docs/ALTERACOES.md` para o histórico e as limitações da revisão.

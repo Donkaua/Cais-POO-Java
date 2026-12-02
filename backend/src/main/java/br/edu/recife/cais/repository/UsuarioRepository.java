@@ -1,7 +1,7 @@
 package br.edu.recife.cais.repository;
 
-import br.edu.recife.cais.domain.Usuario;
-import br.edu.recife.cais.domain.enums.TipoConta;
+import br.edu.recife.cais.model.Usuario;
+import br.edu.recife.cais.model.enums.TipoConta;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;

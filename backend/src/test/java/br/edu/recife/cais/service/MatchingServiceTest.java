@@ -1,10 +1,10 @@
 package br.edu.recife.cais.service;
 
-import br.edu.recife.cais.domain.Demanda;
-import br.edu.recife.cais.domain.PerfilPesquisador;
-import br.edu.recife.cais.domain.Projeto;
-import br.edu.recife.cais.domain.enums.TipoConta;
-import br.edu.recife.cais.domain.enums.TipoDemanda;
+import br.edu.recife.cais.model.Demanda;
+import br.edu.recife.cais.model.PerfilPesquisador;
+import br.edu.recife.cais.model.Projeto;
+import br.edu.recife.cais.model.enums.TipoConta;
+import br.edu.recife.cais.model.enums.TipoDemanda;
 import br.edu.recife.cais.exception.AcessoNegadoException;
 import br.edu.recife.cais.exception.ConflitoException;
 import br.edu.recife.cais.repository.DemandaRepository;
@@ -42,7 +42,7 @@ class MatchingServiceTest {
     void setUp() {
         DemandaService demandaService = new DemandaService(demandaRepository, ia, authContext);
         matchingService = new MatchingService(matchRepository, projetoRepository,
-                perfilRepository, ia, demandaService);
+                perfilRepository, ia, demandaService, authContext);
     }
 
     @Test
@@ -81,11 +81,11 @@ class MatchingServiceTest {
 
     @Test
     void rankingOrdenaPorScoreDecrescente() {
-        var m1 = new br.edu.recife.cais.domain.Match(1L, 1L, null,
+        var m1 = new br.edu.recife.cais.model.Match(1L, 1L, null,
                 new BigDecimal("40.00"), "b");
-        var m2 = new br.edu.recife.cais.domain.Match(1L, 2L, null,
+        var m2 = new br.edu.recife.cais.model.Match(1L, 2L, null,
                 new BigDecimal("90.00"), "a");
-        var m3 = new br.edu.recife.cais.domain.Match(1L, 3L, null,
+        var m3 = new br.edu.recife.cais.model.Match(1L, 3L, null,
                 new BigDecimal("65.00"), "c");
 
         var ranking = matchingService.ranking(List.of(m1, m2, m3));
@@ -108,14 +108,14 @@ class MatchingServiceTest {
     @Test
     void matchDeveExigirSolucao() {
         assertThrows(IllegalArgumentException.class, () ->
-                new br.edu.recife.cais.domain.Match(1L, null, null,
+                new br.edu.recife.cais.model.Match(1L, null, null,
                         BigDecimal.TEN, "sem solução"));
     }
 
     @Test
     void scoreForaDoIntervaloEhRejeitadoPeloDominio() {
         assertThrows(IllegalArgumentException.class, () ->
-                new br.edu.recife.cais.domain.Match(1L, 1L, null,
+                new br.edu.recife.cais.model.Match(1L, 1L, null,
                         new BigDecimal("150"), "fora do range"));
     }
 }

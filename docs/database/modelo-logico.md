@@ -11,7 +11,7 @@ Legenda de domínios: `CHAR(n)` inclui espaços; `VARCHAR(n)` não; `DATETIME2` 
 ## USUARIO
 | Atributo | Domínio | Restrições |
 |----------|---------|------------|
-| id_usuario | INT IDENTITY(1000,10) | PK, autonumeração |
+| id_usuario | BIGINT IDENTITY(1000,10) | PK, autonumeração |
 | nome | VARCHAR(150) | NOT NULL |
 | email | VARCHAR(200) | NOT NULL, UNIQUE |
 | senha_hash | VARCHAR(255) | NOT NULL (BCrypt) |
@@ -22,8 +22,8 @@ Legenda de domínios: `CHAR(n)` inclui espaços; `VARCHAR(n)` não; `DATETIME2` 
 ## PERFIL_PESQUISADOR
 | Atributo | Domínio | Restrições |
 |----------|---------|------------|
-| id_perfil | INT IDENTITY | PK |
-| id_usuario | INT | NOT NULL, FK→USUARIO **ON DELETE CASCADE**, UNIQUE |
+| id_perfil | BIGINT IDENTITY | PK |
+| id_usuario | BIGINT | NOT NULL, FK→USUARIO **ON DELETE CASCADE**, UNIQUE |
 | instituicao | VARCHAR(150) | NOT NULL |
 | area_conhecimento | VARCHAR(120) | NOT NULL |
 | link_lattes | VARCHAR(255) | NULL |
@@ -37,8 +37,8 @@ Legenda de domínios: `CHAR(n)` inclui espaços; `VARCHAR(n)` não; `DATETIME2` 
 ## PROJETO
 | Atributo | Domínio | Restrições |
 |----------|---------|------------|
-| id_projeto | INT IDENTITY | PK |
-| id_perfil | INT | NOT NULL, FK→PERFIL_PESQUISADOR |
+| id_projeto | BIGINT IDENTITY | PK |
+| id_perfil | BIGINT | NOT NULL, FK→PERFIL_PESQUISADOR |
 | titulo | VARCHAR(200) | NOT NULL |
 | resumo_academico | VARCHAR(4000) | NOT NULL |
 | resumo_mercadologico_ia | VARCHAR(4000) | NULL |
@@ -50,8 +50,8 @@ Legenda de domínios: `CHAR(n)` inclui espaços; `VARCHAR(n)` não; `DATETIME2` 
 ## PUBLICACAO
 | Atributo | Domínio | Restrições |
 |----------|---------|------------|
-| id_publicacao | INT IDENTITY | PK |
-| id_usuario | INT | NOT NULL, FK→USUARIO |
+| id_publicacao | BIGINT IDENTITY | PK |
+| id_usuario | BIGINT | NOT NULL, FK→USUARIO |
 | tipo_conteudo | VARCHAR(40) | NOT NULL, CHECK ∈ {PESQUISA, EDITAL, VAGA, BOLSA, DEMANDA} |
 | titulo | VARCHAR(200) | NOT NULL |
 | conteudo | VARCHAR(4000) | NOT NULL |
@@ -61,8 +61,8 @@ Legenda de domínios: `CHAR(n)` inclui espaços; `VARCHAR(n)` não; `DATETIME2` 
 ## DEMANDA
 | Atributo | Domínio | Restrições |
 |----------|---------|------------|
-| id_demanda | INT IDENTITY | PK |
-| id_usuario | INT | NOT NULL, FK→USUARIO |
+| id_demanda | BIGINT IDENTITY | PK |
+| id_usuario | BIGINT | NOT NULL, FK→USUARIO |
 | tipo_demanda | VARCHAR(40) | NOT NULL, CHECK ∈ {DESAFIO, PROBLEMA_PUBLICO, EDITAL, VAGA, BOLSA} |
 | titulo | VARCHAR(200) | NOT NULL |
 | descricao | VARCHAR(4000) | NOT NULL |
@@ -73,22 +73,22 @@ Legenda de domínios: `CHAR(n)` inclui espaços; `VARCHAR(n)` não; `DATETIME2` 
 ## MATCHES (entidade MATCH)
 | Atributo | Domínio | Restrições |
 |----------|---------|------------|
-| id_match | INT IDENTITY | PK |
-| id_demanda | INT | NOT NULL, FK→DEMANDA |
-| id_projeto | INT | NULL, FK→PROJETO |
-| id_perfil | INT | NULL, FK→PERFIL_PESQUISADOR |
+| id_match | BIGINT IDENTITY | PK |
+| id_demanda | BIGINT | NOT NULL, FK→DEMANDA |
+| id_projeto | BIGINT | NULL, FK→PROJETO |
+| id_perfil | BIGINT | NULL, FK→PERFIL_PESQUISADOR |
 | score_compatibilidade | DECIMAL(5,2) | NOT NULL, CHECK 0 ≤ valor ≤ 100 |
 | justificativa_ia | VARCHAR(1000) | NOT NULL |
 | data_match | DATETIME2 | NOT NULL, DEFAULT GETDATE() |
-| — | — | CHECK (id_projeto IS NOT NULL OR id_perfil IS NOT NULL) |
+| — | — | CHECK (projeto OU perfil, exclusivamente) |
 
 ## CONTATO
 | Atributo | Domínio | Restrições |
 |----------|---------|------------|
-| id_contato | INT IDENTITY | PK |
-| id_origem | INT | NOT NULL, FK→USUARIO |
-| id_destino | INT | NOT NULL, FK→USUARIO |
-| id_match | INT | NULL, FK→MATCHES |
+| id_contato | BIGINT IDENTITY | PK |
+| id_origem | BIGINT | NOT NULL, FK→USUARIO |
+| id_destino | BIGINT | NOT NULL, FK→USUARIO |
+| id_match | BIGINT | NULL, FK→MATCHES |
 | status_contato | VARCHAR(30) | NOT NULL, DEFAULT 'SOLICITADO', CHECK ∈ {SOLICITADO, EM_ANDAMENTO, ENCERRADO, BLOQUEADO} |
 | status_nda | VARCHAR(30) | NOT NULL, DEFAULT 'NAO_EXIGIDO', CHECK ∈ {NAO_EXIGIDO, PENDENTE, ASSINADO, RECUSADO} |
 | data_contato | DATETIME2 | NOT NULL, DEFAULT GETDATE() |
@@ -96,16 +96,18 @@ Legenda de domínios: `CHAR(n)` inclui espaços; `VARCHAR(n)` não; `DATETIME2` 
 ## NDA
 | Atributo | Domínio | Restrições |
 |----------|---------|------------|
-| id_nda | INT IDENTITY | PK |
-| id_contato | INT | NOT NULL, FK→CONTATO, **UNIQUE** |
+| id_nda | BIGINT IDENTITY | PK |
+| id_contato | BIGINT | NOT NULL, FK→CONTATO, **UNIQUE** |
 | status | VARCHAR(30) | NOT NULL, DEFAULT 'PENDENTE', CHECK ∈ {PENDENTE, ASSINADO, RECUSADO} |
 | data_assinatura | DATETIME2 | NULL |
+| assinatura_origem | DATETIME2 | NULL |
+| assinatura_destino | DATETIME2 | NULL |
 
 ## CONTRATACAO
 | Atributo | Domínio | Restrições |
 |----------|---------|------------|
-| id_contratacao | INT IDENTITY | PK |
-| id_match | INT | NOT NULL, FK→MATCHES |
+| id_contratacao | BIGINT IDENTITY | PK |
+| id_match | BIGINT | NOT NULL, FK→MATCHES |
 | tipo_oportunidade | VARCHAR(40) | NOT NULL, CHECK ∈ {VAGA, PILOTO, PARCERIA, PROJETO} |
 | status | VARCHAR(30) | NOT NULL, DEFAULT 'ABERTA', CHECK ∈ {ABERTA, CANDIDATURA_ABERTA, EM_NEGOCIACAO, ENCERRADA} |
 | data_abertura | DATETIME2 | NOT NULL, DEFAULT GETDATE() |
@@ -114,9 +116,9 @@ Legenda de domínios: `CHAR(n)` inclui espaços; `VARCHAR(n)` não; `DATETIME2` 
 ## PLANO_ASSINATURA
 | Atributo | Domínio | Restrições |
 |----------|---------|------------|
-| id_plano | INT IDENTITY | PK |
+| id_plano | BIGINT IDENTITY | PK |
 | tipo_plano | VARCHAR(40) | NOT NULL, CHECK ∈ {PLUS, INSTITUCIONAL, B2B} |
-| id_assinante | INT | NOT NULL, FK→USUARIO |
+| id_assinante | BIGINT | NOT NULL, FK→USUARIO |
 | status | VARCHAR(30) | NOT NULL, DEFAULT 'ATIVO', CHECK ∈ {ATIVO, SUSPENSO, CANCELADO} |
 | data_inicio | DATETIME2 | NOT NULL, DEFAULT GETDATE() |
 | data_fim | DATETIME2 | NULL |
@@ -124,8 +126,8 @@ Legenda de domínios: `CHAR(n)` inclui espaços; `VARCHAR(n)` não; `DATETIME2` 
 ## IMPULSIONAMENTO
 | Atributo | Domínio | Restrições |
 |----------|---------|------------|
-| id_impulsionamento | INT IDENTITY | PK |
-| id_publicacao | INT | NOT NULL, FK→PUBLICACAO |
+| id_impulsionamento | BIGINT IDENTITY | PK |
+| id_publicacao | BIGINT | NOT NULL, FK→PUBLICACAO |
 | status | VARCHAR(30) | NOT NULL, DEFAULT 'ATIVO', CHECK ∈ {ATIVO, ENCERRADO, CANCELADO} |
 | inicio | DATETIME2 | NOT NULL, DEFAULT GETDATE() |
 | fim | DATETIME2 | NULL |
@@ -133,18 +135,18 @@ Legenda de domínios: `CHAR(n)` inclui espaços; `VARCHAR(n)` não; `DATETIME2` 
 ## LOG_MODERACAO
 | Atributo | Domínio | Restrições |
 |----------|---------|------------|
-| id_log_moderacao | INT IDENTITY | PK |
-| id_conteudo | INT | NOT NULL, FK→PUBLICACAO |
+| id_log_moderacao | BIGINT IDENTITY | PK |
+| id_conteudo | BIGINT | NOT NULL, FK→PUBLICACAO |
 | resultado_ia | VARCHAR(40) | NOT NULL, CHECK ∈ {APROVADO_AUTOMATICO, SPAM_SUSPEITO, FORA_DE_ESCOPO, REVISAO_MANUAL} |
 | decisao_humana | VARCHAR(40) | NULL, CHECK ∈ {APROVADO, REJEITADO, PENDENTE} |
-| responsavel | INT | NULL, FK→USUARIO |
+| responsavel | BIGINT | NULL, FK→USUARIO |
 | data_decisao | DATETIME2 | NOT NULL, DEFAULT GETDATE() |
 | observacao | VARCHAR(1000) | NULL |
 
 ## KPI
 | Atributo | Domínio | Restrições |
 |----------|---------|------------|
-| id_kpi | INT IDENTITY | PK |
+| id_kpi | BIGINT IDENTITY | PK |
 | tipo_kpi | VARCHAR(80) | NOT NULL |
 | valor | DECIMAL(18,4) | NOT NULL, CHECK ≥ 0 |
 | periodo | DATE | NOT NULL |
@@ -158,3 +160,8 @@ Legenda de domínios: `CHAR(n)` inclui espaços; `VARCHAR(n)` não; `DATETIME2` 
 | PERFIL_ODS | (id_perfil, ods) | id_perfil→PERFIL (CASCADE), ods VARCHAR(10) |
 | PROJETO_ODS | (id_projeto, ods) | id_projeto→PROJETO (CASCADE) |
 | DEMANDA_ODS | (id_demanda, ods) | id_demanda→DEMANDA (CASCADE) |
+
+
+### Revisão V4
+- NDA: `assinatura_origem` e `assinatura_destino` (DATETIME2, opcionais até a assinatura). Status ASSINADO exige ambas e data_assinatura.
+- MATCHES: exatamente uma FK candidata (projeto OU perfil); índices únicos filtrados por demanda e candidato.

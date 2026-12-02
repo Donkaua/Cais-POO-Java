@@ -1,7 +1,7 @@
 package br.edu.recife.cais.service;
 
-import br.edu.recife.cais.domain.Usuario;
-import br.edu.recife.cais.domain.enums.TipoConta;
+import br.edu.recife.cais.model.Usuario;
+import br.edu.recife.cais.model.enums.TipoConta;
 import br.edu.recife.cais.exception.ConflitoException;
 import br.edu.recife.cais.exception.RecursoNaoEncontradoException;
 import br.edu.recife.cais.repository.UsuarioRepository;
@@ -26,6 +26,13 @@ public class AuthService {
 
     @Transactional
     public RegistroResult registrar(String nome, String email, String senha, TipoConta tipoConta) {
+        if (tipoConta == null || tipoConta == TipoConta.ADMIN) {
+            throw new br.edu.recife.cais.exception.AcessoNegadoException("Cadastro publico nao permite conta ADMIN.");
+        }
+        if (senha.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+            throw new IllegalArgumentException("Senha excede 72 bytes do BCrypt.");
+        }
+        email = email.trim().toLowerCase(java.util.Locale.ROOT);
         if (usuarioRepository.existsByEmail(email)) {
             throw new ConflitoException("Ja existe usuario com este email.");
         }
@@ -36,8 +43,10 @@ public class AuthService {
     }
 
     public RegistroResult login(String email, String senha) {
-        Usuario usuario = usuarioRepository.findByEmail(email)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Usuario nao encontrado."));
+        if (senha.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72)
+            throw new org.springframework.security.authentication.BadCredentialsException("Credenciais invalidas.");
+        Usuario usuario = usuarioRepository.findByEmail(email.trim().toLowerCase(java.util.Locale.ROOT))
+                .orElseThrow(() -> new org.springframework.security.authentication.BadCredentialsException("Credenciais invalidas."));
         if (!passwordEncoder.matches(senha, usuario.getSenhaHash())) {
             throw new org.springframework.security.authentication.BadCredentialsException("Senha invalida.");
         }

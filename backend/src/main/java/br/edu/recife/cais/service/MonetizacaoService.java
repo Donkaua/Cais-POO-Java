@@ -1,10 +1,10 @@
 package br.edu.recife.cais.service;
 
-import br.edu.recife.cais.domain.Impulsionamento;
-import br.edu.recife.cais.domain.PlanoAssinatura;
-import br.edu.recife.cais.domain.enums.StatusImpulsionamento;
-import br.edu.recife.cais.domain.enums.TipoConta;
-import br.edu.recife.cais.domain.enums.TipoPlano;
+import br.edu.recife.cais.model.Impulsionamento;
+import br.edu.recife.cais.model.PlanoAssinatura;
+import br.edu.recife.cais.model.enums.StatusImpulsionamento;
+import br.edu.recife.cais.model.enums.TipoConta;
+import br.edu.recife.cais.model.enums.TipoPlano;
 import br.edu.recife.cais.exception.AcessoNegadoException;
 import br.edu.recife.cais.exception.RegraNegocioException;
 import br.edu.recife.cais.repository.ImpulsionamentoRepository;
@@ -42,6 +42,7 @@ public class MonetizacaoService {
     @Transactional
     public PlanoAssinatura contratar(TipoPlano tipoPlano) {
         Long idAssinante = authContext.idAtual();
+        if (tipoPlano == null) throw new IllegalArgumentException("Tipo de plano obrigatorio.");
         boolean jaAtivo = planoRepository.findByIdAssinante(idAssinante).stream()
                 .anyMatch(p -> p.getTipoPlano() == tipoPlano && p.ativo());
         if (jaAtivo) {
@@ -104,6 +105,10 @@ public class MonetizacaoService {
         Impulsionamento imp = impulsionamentoRepository.findById(idImpulsionamento)
                 .orElseThrow(() -> new br.edu.recife.cais.exception.RecursoNaoEncontradoException(
                         "Impulsionamento nao encontrado."));
+        var autor = publicacaoRepository.findById(imp.getIdPublicacao()).orElseThrow(() ->
+                new br.edu.recife.cais.exception.RecursoNaoEncontradoException("Publicacao nao encontrada."));
+        if (!autor.getIdUsuario().equals(authContext.idAtual()) && authContext.tipoContaAtual() != TipoConta.ADMIN)
+            throw new AcessoNegadoException("Apenas o autor ou administrador pode encerrar.");
         imp.encerrar();
         return impulsionamentoRepository.save(imp);
     }
